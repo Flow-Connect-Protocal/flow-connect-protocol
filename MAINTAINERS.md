@@ -12,6 +12,6 @@ FCP was created by **[Momo Telecommunications](https://momo.tz)**, the company b
 
 The core maintainer group is being formed. No single employer may hold more than one third of core seats, including the originating organisation.
 
-Want to help maintain FCP? Start with an [implementation report](https://github.com/pro-cms/flow-connect-protocol/issues/new?template=implementation-report.yml) or join the [discussions](https://github.com/pro-cms/flow-connect-protocol/discussions).
+Want to help maintain FCP? Start with an [implementation report](https://github.com/Flow-Connect-Protocal/flow-connect-protocol/issues/new?template=implementation-report.yml) or join the [discussions](https://github.com/Flow-Connect-Protocal/flow-connect-protocol/discussions).
 
 Contact the founding team: business@momo.tz or https://business.momo.tz/contact-sales

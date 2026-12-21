@@ -6,7 +6,7 @@ By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md). Se
 
 ## Ways to help
 
-- **Ask or discuss** in [GitHub Discussions](https://github.com/pro-cms/flow-connect-protocol/discussions). Start here if you are unsure.
+- **Ask or discuss** in [GitHub Discussions](https://github.com/Flow-Connect-Protocal/flow-connect-protocol/discussions). Start here if you are unsure.
 - **Report a problem in the specification** with the "Spec issue" template: something unclear, contradictory or impossible to implement. Quote the requirement ID (for example `FCP-CALL-007`) or the schema file.
 - **Report an implementation** with the "Implementation report" template, whether you built a host, a system, a gateway or a library. Reports are how the project learns what works.
 - **Fix something small**: typos, examples, clearer wording. Open a pull request directly.

@@ -7,7 +7,7 @@ FCP is a protocol: most security problems will be in the specification itself (a
 **Please do not report security problems in public issues, pull requests or discussions.**
 
 1. **Preferred:** use GitHub private vulnerability reporting at
-   [github.com/pro-cms/flow-connect-protocol/security/advisories/new](https://github.com/pro-cms/flow-connect-protocol/security/advisories/new).
+   [github.com/Flow-Connect-Protocal/flow-connect-protocol/security/advisories/new](https://github.com/Flow-Connect-Protocal/flow-connect-protocol/security/advisories/new).
 2. **If you cannot use GitHub:** email [business@momo.tz](mailto:business@momo.tz) with the subject **"FCP security"**.
 
 Please include what is affected (requirement IDs, schema files or scripts), how it can be exploited, its impact, and any suggested fix. If you need an encrypted channel, say so in a first message without details and we will arrange one.

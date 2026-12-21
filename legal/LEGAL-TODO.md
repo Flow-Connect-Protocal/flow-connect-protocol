@@ -23,7 +23,7 @@ Priority: **Urgent** (do now, risk grows daily), **Before final** (before the fi
 |---|---|---|---|
 | 9 | Register `flowconnectprotocol.org` and `flowconnectprotocol.dev` (and consider `.com`). | Urgent | Problem type URIs and schema `$id`s already use `https://flowconnectprotocol.org/`. Until it is registered, anyone could take it. |
 | 10 | Serve the schemas and a page per problem type at their URIs once the domain exists. | Before final | Implementations never fetch them, but people will. |
-| 11 | Create a dedicated GitHub organisation for the project and transfer this repository to it. | Before final | The repository starts at `github.com/pro-cms/flow-connect-protocol`; GitHub redirects after a transfer. |
+| 11 | Create a dedicated GitHub organisation for the project and transfer this repository to it. | Before final | The repository starts at `github.com/Flow-Connect-Protocal/flow-connect-protocol`; GitHub redirects after a transfer. |
 | 12 | Reserve package names: npm (`flow-connect-protocol` and an `@flowconnectprotocol` scope), PyPI, Packagist, crates.io, Maven Central, NuGet, pub.dev, RubyGems; Go modules follow the domain. | Urgent | Reserve before announcing to avoid squatting. |
 | 13 | Reserve matching social and community handles where useful. | Later | |
 

@@ -37,4 +37,4 @@ If an implementation stops passing the suite for the version it names, the claim
 
 ## Questions
 
-Ask in [GitHub Discussions](https://github.com/pro-cms/flow-connect-protocol/discussions) or see the contacts in [README.md](README.md#contact).
+Ask in [GitHub Discussions](https://github.com/Flow-Connect-Protocal/flow-connect-protocol/discussions) or see the contacts in [README.md](README.md#contact).

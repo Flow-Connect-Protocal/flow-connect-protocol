@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Questions and ideas
-    url: https://github.com/pro-cms/flow-connect-protocol/discussions
+    url: https://github.com/Flow-Connect-Protocal/flow-connect-protocol/discussions
     about: Ask questions and discuss ideas before opening an issue.
   - name: Report a security vulnerability
-    url: https://github.com/pro-cms/flow-connect-protocol/security/advisories/new
+    url: https://github.com/Flow-Connect-Protocal/flow-connect-protocol/security/advisories/new
     about: Please report security issues privately, never in a public issue.

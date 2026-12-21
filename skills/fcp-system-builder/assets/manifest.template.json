@@ -1,0 +1,164 @@
+{
+  "fcp": "2026-12-22",
+  "system": {
+    "id": "example.your-shop",
+    "name": { "en": "Your Shop" },
+    "description": { "en": "Order lookups and cancellations for Your Shop." },
+    "docs_url": "https://your-shop.example/developers",
+    "support": { "email": "developers@your-shop.example" }
+  },
+  "base_url": "https://api.your-shop.example/fcp",
+  "languages": ["en"],
+  "capabilities": ["core"],
+  "auth": [
+    {
+      "type": "api_key",
+      "in": "header",
+      "name": "X-Api-Key",
+      "title": { "en": "API key" },
+      "setup_url": "https://your-shop.example/developers/keys"
+    }
+  ],
+  "connection_test": "whoami",
+  "actions": [
+    {
+      "id": "whoami",
+      "revision": 1,
+      "title": { "en": "Check connection" },
+      "effects": ["reads"],
+      "latency": "instant",
+      "input": { "type": "object", "properties": {}, "additionalProperties": false },
+      "outcomes": [
+        {
+          "name": "connected",
+          "class": "success",
+          "title": { "en": "Connected" },
+          "output": {
+            "type": "object",
+            "required": ["account_name"],
+            "properties": { "account_name": { "type": "string" } }
+          }
+        }
+      ],
+      "examples": [{ "input": {}, "outcome": "connected", "output": { "account_name": "Example Traders" } }]
+    },
+    {
+      "id": "get_order",
+      "revision": 1,
+      "title": { "en": "Look up an order" },
+      "description": { "en": "Returns the status and total of one order." },
+      "effects": ["reads"],
+      "latency": "instant",
+      "input": {
+        "type": "object",
+        "required": ["order_ref"],
+        "properties": {
+          "order_ref": {
+            "type": "string",
+            "title": "Order number",
+            "pattern": "^SO-[0-9]{5}$",
+            "x-fcp-short-title": { "en": "Order no." }
+          }
+        },
+        "additionalProperties": false
+      },
+      "outcomes": [
+        {
+          "name": "found",
+          "class": "success",
+          "title": { "en": "Order found" },
+          "output": {
+            "type": "object",
+            "required": ["status", "total", "placed_at"],
+            "properties": {
+              "status": { "enum": ["placed", "packed", "shipped", "delivered", "cancelled"] },
+              "total": { "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/money" },
+              "placed_at": { "type": "string", "format": "date-time" }
+            }
+          }
+        },
+        {
+          "name": "order_not_found",
+          "class": "negative",
+          "title": { "en": "No such order" },
+          "output": { "type": "object", "properties": {} }
+        }
+      ],
+      "examples": [
+        {
+          "input": { "order_ref": "SO-55120" },
+          "outcome": "found",
+          "output": { "status": "shipped", "total": { "amount_minor": 459900, "currency": "USD" }, "placed_at": "2027-04-02T10:15:00-05:00" }
+        },
+        { "input": { "order_ref": "SO-00000" }, "outcome": "order_not_found", "output": {} }
+      ]
+    },
+    {
+      "id": "cancel_order",
+      "revision": 1,
+      "title": { "en": "Cancel an order" },
+      "description": { "en": "Cancels an order that has not shipped, refunds the buyer and emails them a confirmation." },
+      "effects": ["writes", "money", "notifies_person"],
+      "latency": "interactive",
+      "input": {
+        "type": "object",
+        "required": ["order_ref"],
+        "properties": {
+          "order_ref": { "type": "string", "title": "Order number", "pattern": "^SO-[0-9]{5}$" },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "oneOf": [
+              { "const": "changed_mind", "title": "Buyer changed their mind" },
+              { "const": "too_slow", "title": "Delivery too slow" },
+              { "const": "other", "title": "Other" }
+            ],
+            "default": "other"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outcomes": [
+        {
+          "name": "cancelled",
+          "class": "success",
+          "title": { "en": "Order cancelled" },
+          "output": {
+            "type": "object",
+            "required": ["refund"],
+            "properties": { "refund": { "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/money" } }
+          }
+        },
+        {
+          "name": "already_shipped",
+          "class": "negative",
+          "title": { "en": "Too late: already shipped" },
+          "output": {
+            "type": "object",
+            "required": ["shipped_at"],
+            "properties": { "shipped_at": { "type": "string", "format": "date-time" } }
+          }
+        },
+        {
+          "name": "order_not_found",
+          "class": "negative",
+          "title": { "en": "No such order" },
+          "output": { "type": "object", "properties": {} }
+        }
+      ],
+      "examples": [
+        {
+          "input": { "order_ref": "SO-55120", "reason": "changed_mind" },
+          "outcome": "cancelled",
+          "output": { "refund": { "amount_minor": 459900, "currency": "USD" } }
+        },
+        {
+          "input": { "order_ref": "SO-55121" },
+          "outcome": "already_shipped",
+          "output": { "shipped_at": "2027-04-03T08:00:00-05:00" }
+        },
+        { "input": { "order_ref": "SO-00000" }, "outcome": "order_not_found", "output": {} }
+      ]
+    }
+  ]
+}

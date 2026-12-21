@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/fcp-logo.svg" width="88" height="88" alt="FCP logo"></p>
+
 # Flow Connect Protocol (FCP)
 
 > **MCP connects AI to systems. FCP connects flows to systems.**
@@ -5,6 +7,8 @@
 Created by [Momo Telecommunications](https://momo.tz), the company behind [Momo Business](https://business.momo.tz), and developed in the open by the FCP community.
 
 **Status: Preview, version 2026-12-22.** It will change before it is final; please try it, break it and tell us.
+
+Website: [business.momo.tz/fcp](https://business.momo.tz/fcp) · Organisation: [github.com/Flow-Connect-Protocal](https://github.com/Flow-Connect-Protocal)
 
 ## FCP in 30 seconds
 
@@ -142,7 +146,29 @@ Nine fictional systems, every one validated on each change by `npm run validate`
 
 ## Build with your AI assistant
 
-AI skills live in [`skills/`](skills/) — see below.
+FCP ships [Agent Skills](skills/README.md): folders with a `SKILL.md` that teach a coding assistant (Claude Code, Codex, Cursor and others) to build and review FCP correctly in your own codebase, in any language. Every rule they state cites its requirement ID in the specification.
+
+| Skill | What it does |
+|---|---|
+| [`fcp-system-builder`](skills/fcp-system-builder/SKILL.md) | Turns an existing API into an FCP system: actions, outcomes, typed outputs, the manifest, the call handler, idempotency, pending outcomes and triggers. Includes a manifest template and a validator wrapper. |
+| [`fcp-host-builder`](skills/fcp-host-builder/SKILL.md) | Adds FCP to a flow builder: connections, discovery and caching, one generic FCP step, retries and deadlines, waits and resumes, a trigger inbox, SSRF-safe egress, an optional MCP gateway, and a test plan. |
+| [`fcp-flow-designer`](skills/fcp-flow-designer/SKILL.md) | Helps flow authors decide flow, hybrid or AI for each job, and wire every outcome, error, timeout, wait and trigger. Worked examples for USSD, WhatsApp and SMS. |
+| [`fcp-manifest-review`](skills/fcp-manifest-review/SKILL.md) | Reviews a manifest or a change between two versions: validation, outcome coverage, effects, privacy, security and breaking changes, with findings ranked blocker, should-fix or nit. |
+
+**Install.** Copy a skill folder into `~/.claude/skills/` (for all your projects) or into `.claude/skills/` inside a project:
+
+```sh
+cp -R skills/fcp-system-builder ~/.claude/skills/
+```
+
+Other assistants that read `SKILL.md` folders install them the same way, in their own skills folder. Any assistant can also read [`llms.txt`](llms.txt), an index of the specification, or [`llms-full.txt`](llms-full.txt), the whole specification in one file.
+
+**Then ask, for example:**
+
+- "Make my orders API an FCP system."
+- "Add an FCP step to our flow builder."
+- "Should this be a flow, hybrid or AI?"
+- "Review this manifest."
 
 ## Repository map
 
@@ -152,7 +178,11 @@ AI skills live in [`skills/`](skills/) — see below.
 | [`spec/2026-12-22/requirements.json`](spec/2026-12-22/requirements.json) | All requirements, machine-readable, generated from the chapters. |
 | [`schema/2026-12-22/`](schema/2026-12-22/) | JSON Schemas (2020-12) for the manifest and every message. |
 | [`examples/`](examples/) | Example manifests and messages. |
-| [`scripts/`](scripts/) | `validate` (schemas, manifests, messages, requirements), `requirements`, `sign-examples`. |
+| [`skills/`](skills/) | AI skills (Agent Skills, `SKILL.md`) that teach coding assistants to build FCP systems and hosts, design flows and review manifests. |
+| [`llms.txt`](llms.txt) · [`llms-full.txt`](llms-full.txt) | The specification indexed and in one file, for AI tools. |
+| [`AGENTS.md`](AGENTS.md) | Rules for AI coding agents working on this repository. |
+| [`scripts/`](scripts/) | `validate` (schemas, manifests, messages, requirements), `requirements`, `sign-examples`, `build:llms`. |
+| [`assets/`](assets/) | The FCP logo. The full logo kit is in the [organisation repository](https://github.com/Flow-Connect-Protocal/.github/tree/main/brand). |
 | `packages/` | Reserved for reference implementations. Empty for now. |
 | [`legal/`](legal/LEGAL-TODO.md) | Open legal and administrative tasks. |
 
@@ -178,8 +208,8 @@ Node.js 20 or later.
 ## Get involved
 
 - Read the [specification](spec/2026-12-22/index.md) and the [charter](CHARTER.md).
-- Ask and discuss in [GitHub Discussions](https://github.com/pro-cms/flow-connect-protocol/discussions).
-- Built something with FCP? File an [implementation report](https://github.com/pro-cms/flow-connect-protocol/issues/new?template=implementation-report.yml).
+- Ask and discuss in [GitHub Discussions](https://github.com/Flow-Connect-Protocal/flow-connect-protocol/discussions).
+- Built something with FCP? File an [implementation report](https://github.com/Flow-Connect-Protocal/flow-connect-protocol/issues/new?template=implementation-report.yml).
 - Propose a change through an FCP Enhancement Proposal: see [CONTRIBUTING.md](CONTRIBUTING.md).
 - [GOVERNANCE.md](GOVERNANCE.md) · [MAINTAINERS.md](MAINTAINERS.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [SECURITY.md](SECURITY.md) · [TRADEMARK.md](TRADEMARK.md) · [CHANGELOG.md](CHANGELOG.md)
 
@@ -193,7 +223,7 @@ See [NOTICE](NOTICE). Contributions are accepted under the same terms, with a De
 ## Contact
 
 - Partnerships and questions: [business.momo.tz/contact-sales](https://business.momo.tz/contact-sales) or [business@momo.tz](mailto:business@momo.tz)
-- Discussions: [github.com/pro-cms/flow-connect-protocol/discussions](https://github.com/pro-cms/flow-connect-protocol/discussions)
+- Discussions: [github.com/Flow-Connect-Protocal/flow-connect-protocol/discussions](https://github.com/Flow-Connect-Protocal/flow-connect-protocol/discussions)
 - Security: see [SECURITY.md](SECURITY.md); never report vulnerabilities in public issues.
 
 ## Credits

@@ -14,7 +14,8 @@
   "scripts": {
     "validate": "node scripts/validate.mjs",
     "requirements": "node scripts/requirements.mjs",
-    "sign-examples": "node scripts/sign-examples.mjs"
+    "sign-examples": "node scripts/sign-examples.mjs",
+    "build:llms": "node scripts/build-llms-full.mjs"
   },
   "devDependencies": {
     "ajv": "^8.17.1",

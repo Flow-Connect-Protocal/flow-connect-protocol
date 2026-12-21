@@ -1,0 +1,91 @@
+# Call handler sketch (language-neutral)
+
+`POST {base_url}/actions/{action_id}` for FCP `2026-12-22`. Translate it into the project's language and framework; keep the order of the checks (§4.2). Comments cite the requirement each line satisfies.
+
+```text
+SUPPORTED_VERSIONS = ["2026-12-22"]
+PROBLEM_BASE       = "https://flowconnectprotocol.org/problems/"
+STATUS = { invalid_input: 400, unsupported_version: 400, unauthorized: 401, forbidden: 403,
+           quota_exceeded: 403, unknown_action: 404, unknown_revision: 404, in_flight: 409,
+           gone: 410, idempotency_mismatch: 422, rate_limited: 429, partial_failure: 500,
+           unavailable: 503 }
+RETRYABLE = { in_flight, rate_limited, unavailable }
+
+handle_call(http, action_id):
+    # 1. Version, credentials, action, revision
+    if http.header("FCP-Version") not in SUPPORTED_VERSIONS:
+        return problem("unsupported_version", supported_versions = SUPPORTED_VERSIONS)     # FCP-VER-002, FCP-ERR-003
+    account = authenticate(http)                        # only credentials you issued (FCP-SEC-011)
+    if account is none:
+        return problem("unauthorized")
+    body = parse_json(http.body)
+    if body is not { revision: integer, input: object, context: object, ... }:
+        return problem("invalid_input", detail = "body must match call-request.schema.json")
+    action = ACTIONS.find(action_id)
+    if action is none:
+        return problem("unknown_action")                                                    # FCP-CALL-007
+    decl = action.revision(body.revision)
+    if decl is none:
+        return problem("unknown_revision", supported_revisions = action.served_revisions()) # FCP-CALL-007, FCP-VER-009
+    if not account.may_use(action) or (account.test_only and body.context.mode == "live"):
+        return problem("forbidden")                                                         # FCP-PROF-022
+    mode = body.context.mode                            # "live" or "test" (test only if you list test_mode)
+
+    # 2. Idempotency, for every action that is not read-only
+    slot = none
+    if decl.effects != ["reads"]:
+        key = parse_sf_string(http.header("Idempotency-Key"))      # '"abc"' -> 'abc', at most 255 chars
+        if key is none:
+            return problem("invalid_input", detail = "Idempotency-Key is required")         # FCP-REL-009
+        fp = sha256(canonical_json({ action: action_id, revision: body.revision, input: body.input }))  # not context, not resume (FCP-REL-006)
+        slot = IDEMPOTENCY.insert_if_absent(account, mode, key, fp, state = "in_flight")   # atomic; scoped per account, test apart (FCP-REL-005, FCP-PROF-021)
+        if slot.existed:
+            if slot.fingerprint != fp: return problem("idempotency_mismatch")               # 422, FCP-REL-008
+            if slot.state == "in_flight": return problem("in_flight", retry_after = 1)      # 409, FCP-REL-008
+            return slot.stored_response                                                     # replay; no second effect (FCP-REL-007)
+
+    # 3. Input
+    errors = jsonschema_2020_12.validate(decl.input, body.input)   # shared defs resolved from a local copy
+    if errors:
+        return finish(slot, problem("invalid_input", errors = [{ pointer, detail } for each error]))  # FCP-CALL-006, FCP-ERR-004
+
+    # 4. Work (your business code), within body.context.deadline_ms where possible (FCP-CALL-010)
+    try:
+        r = decl.run(account, body.input, body.context, body.resume)   # returns { outcome, output, item? } or { outcome, output, operation }
+    catch TemporaryFailure:                                             # nothing happened; a retry with the same key is safe
+        release(slot)                                                   # do not store a retryable answer
+        return problem("unavailable", retry_after = 2)                  # FCP-ERR-002, FCP-ERR-005
+    catch PartlyApplied as e:
+        return finish(slot, problem("partial_failure", not_undone = e.effects))   # FCP-ERR-003
+
+    # 5. One answer (FCP-CALL-008)
+    outcome = decl.outcome(r.outcome)
+    assert outcome exists and is enabled for body.input                 # FCP-OUT-002, FCP-OUT-010 (enabled_by)
+    assert jsonschema_2020_12.validate(outcome.output, r.output) == []  # FCP-OUT-003
+    if outcome.per_item_of: assert r.item is a key of body.input at outcome.per_item_of   # FCP-OUT-009
+    if outcome.class == "pending":                                      # level async
+        return finish(slot, json(202, { outcome: r.outcome, output: r.output,
+                                        operation: { id, status_url, poll_after_s, expires_at } }))  # FCP-RES-002
+    return finish(slot, json(200, { outcome: r.outcome, output: r.output, item: r.item if present }))
+
+finish(slot, response):
+    if slot is not none: slot.complete(response.status, response.body)  # keep at least 24 hours (FCP-REL-005)
+    return response
+
+problem(name, retry_after = none, **members):
+    headers = { "Content-Type": "application/problem+json", "FCP-Version": "2026-12-22" }
+    if retry_after is not none: headers["Retry-After"] = retry_after    # required for rate_limited and unavailable (FCP-ERR-002)
+    body = { type: PROBLEM_BASE + name, title: short_operator_text(name),
+             status: STATUS[name], retryable: name in RETRYABLE, **members }   # FCP-ERR-001
+    return (STATUS[name], headers, body)
+
+json(status, body):
+    return (status, { "Content-Type": "application/json", "FCP-Version": "2026-12-22" }, body)  # FCP-CALL-008, FCP-CALL-009
+```
+
+Notes:
+
+- `output` must serialise as a JSON object, `{}` when empty, never `[]`.
+- Run `assert`s in tests and, ideally, in production before sending: a host takes its `error` exit on any invalid result and never retries it (FCP-OUT-013).
+- Catch every unexpected exception on these routes and answer with a problem, never with a framework error page (FCP-ERR-001).
+- `decl.run` maps your domain results to outcome names. Write that mapping as plain code from data and rules; never from free text.
