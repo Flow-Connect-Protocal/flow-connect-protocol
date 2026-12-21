@@ -16,3 +16,4 @@ First public version, released as a preview: feedback welcome, details may still
 - Clarified latency, idempotency of retryable problems, sunset timing, signing levels and 12 other points found while writing the AI skills.
 - Clarified test and live hosts, cancelling after a final result, effects of drafts, state-read actions, trigger payload enums, locale in examples and test-mode refusals, from the first implementer's questions.
 - Added contact.phone_attestation, so systems know whether a phone number was delivered by the channel, verified by the host, or neither.
+- Named `invalid_input` (400) as the answer to a malformed `Idempotency-Key` (FCP-REL-009), with an example; contributed by @olaf6630 (#5).
