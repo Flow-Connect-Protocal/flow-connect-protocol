@@ -213,6 +213,16 @@ Node.js 20 or later.
 - Propose a change through an FCP Enhancement Proposal: see [CONTRIBUTING.md](CONTRIBUTING.md).
 - [GOVERNANCE.md](GOVERNANCE.md) · [MAINTAINERS.md](MAINTAINERS.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [SECURITY.md](SECURITY.md) · [TRADEMARK.md](TRADEMARK.md) · [CHANGELOG.md](CHANGELOG.md)
 
+## Contributors
+
+Thank you to everyone who has improved FCP. Every merged contribution is listed here, newest first.
+
+| Contributor | Contribution |
+|---|---|
+| <a href="https://github.com/olaf6630"><img src="https://avatars.githubusercontent.com/u/218727472?v=4&s=64" width="32" height="32" alt=""></a> [@olaf6630](https://github.com/olaf6630) | First outside contribution: named `invalid_input` (400) as the answer to a malformed `Idempotency-Key`, with an example ([#5](https://github.com/Flow-Connect-Protocal/flow-connect-protocol/pull/5)) |
+
+Want to be next? Issues labelled [good first issue](https://github.com/Flow-Connect-Protocal/flow-connect-protocol/labels/good%20first%20issue) are a good place to start; see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Licensing
 
 - The specification text in [`spec/`](spec/), the JSON Schemas, the examples and all code are licensed under the [Apache License 2.0](LICENSE).
