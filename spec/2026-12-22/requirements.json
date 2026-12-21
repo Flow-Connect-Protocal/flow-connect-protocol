@@ -1620,7 +1620,7 @@
       "level": "core",
       "applies_to": "system",
       "keyword": "MUST",
-      "text": "A system MUST answer `invalid_input` to a call of an action that is not read-only when the call has no `Idempotency-Key`."
+      "text": "A system MUST answer `invalid_input` (400) to a call of an action that is not read-only when the call has no `Idempotency-Key`, or when its `Idempotency-Key` breaks the format of FCP-REL-002."
     },
     {
       "id": "FCP-REL-010",

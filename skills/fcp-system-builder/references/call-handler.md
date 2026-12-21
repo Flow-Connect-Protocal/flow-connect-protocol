@@ -90,7 +90,7 @@ RFC 9457, `application/problem+json`, body validating against `problem.schema.js
 
 | Type | Status | Retryable | When |
 |---|---|---|---|
-| `invalid_input` | 400 | no | input fails its schema; non-read action without `Idempotency-Key`; unknown options field; invalid `test_outcome`; `mode` `"test"` when you do not list `test_mode`; a subscription's `filter` or `url` fails its checks |
+| `invalid_input` | 400 | no | input fails its schema; non-read action without `Idempotency-Key` or with a malformed `Idempotency-Key`; unknown options field; invalid `test_outcome`; `mode` `"test"` when you do not list `test_mode`; a subscription's `filter` or `url` fails its checks |
 | `unsupported_version` | 400 | no | `FCP-Version` missing or unsupported |
 | `unauthorized` | 401 | no | credentials or signature missing, invalid or expired |
 | `forbidden` | 403 | no | valid credentials that may not use this action, test-only credentials used live, or a live (or mode-less) request to a test-only `base_url` |

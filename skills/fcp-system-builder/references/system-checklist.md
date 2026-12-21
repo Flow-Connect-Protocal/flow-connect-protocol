@@ -66,7 +66,7 @@ Core IDs at a glance: FCP-DISC-001, 011, 012, 014, 016, 017, 019, 022, 023, 029 
 - [ ] **FCP-REL-006** The fingerprint MUST cover the action id, `revision` and `input`, and MUST NOT cover `context` or `resume`, which may differ between attempts.
 - [ ] **FCP-REL-007** A request with a stored key and the same fingerprint MUST receive the stored response, and the effect MUST NOT happen again.
 - [ ] **FCP-REL-008** A request whose key belongs to a request still being processed MUST receive `in_flight` (409), and a request whose key was stored with a different fingerprint MUST receive `idempotency_mismatch` (422).
-- [ ] **FCP-REL-009** A system MUST answer `invalid_input` to a call of an action that is not read-only when the call has no `Idempotency-Key`.
+- [ ] **FCP-REL-009** A system MUST answer `invalid_input` (400) to a call of an action that is not read-only when the call has no `Idempotency-Key`, or when its `Idempotency-Key` breaks the format of FCP-REL-002.
 - [ ] **FCP-REL-027** A system MUST NOT store against a key a problem whose `retryable` is `true` or a problem of step 1 of section 4.2, so that a later request with that key and the same fingerprint is processed as if the key had not been seen.
 
 ### Versioning and extensions (chapter 11)
