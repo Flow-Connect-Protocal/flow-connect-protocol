@@ -504,9 +504,11 @@ function checkCallLike(where, ex, m, action, requestBody) {
   const req = ex.request;
   // An unsupported_version example deliberately sends another protocol version.
   const versionProblem = ex.response.body && ex.response.body.type === `${PROBLEM_BASE}unsupported_version`;
+  // An invalid_input example may deliberately send a malformed Idempotency-Key.
+  const invalidInputProblem = ex.response.body && ex.response.body.type === `${PROBLEM_BASE}invalid_input`;
   checkHeaders(`${where} request`, req, { "FCP-Version": versionProblem ? true : PROTOCOL_VERSION, "Content-Type": "application/json", "Idempotency-Key": true });
   const key = headerValue(req.headers, "Idempotency-Key");
-  if (key && !/^"[\x20-\x21\x23-\x5b\x5d-\x7e]{1,255}"$/.test(key)) fail(`${where} request`, "Idempotency-Key must be a quoted structured-field string");
+  if (!invalidInputProblem && key && !/^"[\x20-\x21\x23-\x5b\x5d-\x7e]{1,255}"$/.test(key)) fail(`${where} request`, "Idempotency-Key must be a quoted structured-field string");
   if (req.url !== `${m.base_url}/actions/${ex.action}`) fail(`${where} request`, `url must be ${m.base_url}/actions/${ex.action}`);
   validateAgainst(`${where} request body`, "call-request.schema.json", requestBody);
   checkInstance(`${where} request body`, action.input, requestBody.input, "input");
