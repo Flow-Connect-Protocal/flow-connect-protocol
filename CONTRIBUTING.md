@@ -36,7 +36,7 @@ FCP versions are dates, as in MCP. Each published version lives in its own folde
 
 | Folder | Contents |
 |---|---|
-| `spec/2026-12-22/` | The specification of version 2026-12-22, status **Preview**, with its `requirements.json`. |
+| `spec/2026-12-22/` | The specification of version 2026-12-22, status **Final**, with its `requirements.json`. |
 | `schema/2026-12-22/` | Its JSON Schemas, with `$id`s under `https://flowconnectprotocol.org/schema/2026-12-22/`. |
 
 The next version is prepared in **`spec/draft/`** and **`schema/draft/`**. Those folders do not exist until they are needed: when the first change for the next version is accepted, the person merging it copies the latest dated folders to `draft/`, changes the schema `$id`s (and the examples' references to the shared definitions) to `https://flowconnectprotocol.org/schema/draft/…`, and sets `VERSION_DIR` in `scripts/lib.mjs` to `"draft"` so that `npm run validate` and `npm run requirements` work on the draft. Later changes go into `draft/` too.

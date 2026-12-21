@@ -35,7 +35,7 @@ FCP was created by [Momo Telecommunications](https://momo.tz), which wrote the f
 ### Founding lead
 
 - The founding lead is named in MAINTAINERS.md.
-- The term ends at whichever comes first: the publication of the first final protocol version (one no longer labelled "Preview"), or 24 months after the first public preview. It cannot be renewed.
+- The term ends 24 months after the first public version, on 22 December 2028, or earlier if the founding lead steps down. It cannot be renewed.
 - During the term, the founding lead may break tied votes and may act alone on urgent security fixes, recording the action afterwards.
 - After the term, the core group elects a chair for one-year terms by simple majority. A chair may serve at most two consecutive terms.
 

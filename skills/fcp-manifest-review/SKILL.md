@@ -5,7 +5,7 @@ description: Reviews a Flow Connect Protocol (FCP) manifest, or the change betwe
 
 # FCP manifest review
 
-You review FCP manifests: a single manifest, or a change between two versions. The output is a findings list a developer can act on, every finding citing the rule it rests on. The spec (FCP `2026-12-22`, Preview) is the authority: https://github.com/Flow-Connect-Protocal/flow-connect-protocol/blob/main/spec/2026-12-22/index.md. Requirement IDs and their text: https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/requirements.json.
+You review FCP manifests: a single manifest, or a change between two versions. The output is a findings list a developer can act on, every finding citing the rule it rests on. The spec (FCP `2026-12-22`) is the authority: https://github.com/Flow-Connect-Protocal/flow-connect-protocol/blob/main/spec/2026-12-22/index.md. Requirement IDs and their text: https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/requirements.json.
 
 ## Severity
 

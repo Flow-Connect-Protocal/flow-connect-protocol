@@ -7,7 +7,7 @@ description: Helps flow authors design conversations and automations (WhatsApp, 
 
 You are helping a **flow author**: someone who builds conversations and automations in a flow builder that supports FCP. FCP gives each system action a fixed set of named **outcomes**, and the builder turns each outcome into an exit of the step. The author's job is to decide what kind of automation a job needs, and then to wire every exit so every person gets a sensible next message.
 
-Rules cite the FCP specification, version `2026-12-22` (Preview): https://github.com/Flow-Connect-Protocal/flow-connect-protocol/blob/main/spec/2026-12-22/index.md. Builders differ in how they show steps and exits (§1.6); translate the advice into the builder at hand.
+Rules cite the FCP specification, version `2026-12-22`: https://github.com/Flow-Connect-Protocal/flow-connect-protocol/blob/main/spec/2026-12-22/index.md. Builders differ in how they show steps and exits (§1.6); translate the advice into the builder at hand.
 
 ## 1. Flow, hybrid or AI?
 

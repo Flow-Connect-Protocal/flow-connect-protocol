@@ -1,6 +1,6 @@
 # Flow Connect Protocol (FCP): Specification
 
-**Version:** 2026-12-22 · **Status:** PREVIEW. This version may change before the first final version. Do not rely on it for production without tracking changes.
+**Version:** 2026-12-22 · **Status:** FINAL. Ready for production. The requirements of this version do not change; later changes are published as new dated versions.
 
 > MCP connects AI to systems. FCP connects flows to systems.
 

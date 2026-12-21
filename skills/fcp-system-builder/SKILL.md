@@ -7,7 +7,7 @@ description: Turns an existing API, OpenAPI document or backend into a Flow Conn
 
 You are turning the developer's API into an FCP **system**: one JSON manifest that declares actions, and one HTTP handler that answers every call with exactly one declared outcome or one technical problem. Work in the developer's language and framework. No FCP SDK exists yet (SDKs are coming); everything here is plain HTTPS, JSON and a JSON Schema 2020-12 validator.
 
-The specification is the authority. Every rule below cites its requirement ID (`FCP-XXX-nnn`), manifest check (`M1`–`M14`) or section (§) of FCP version `2026-12-22` (Preview). If this file and the spec ever disagree, follow the spec and tell the developer.
+The specification is the authority. Every rule below cites its requirement ID (`FCP-XXX-nnn`), manifest check (`M1`–`M14`) or section (§) of FCP version `2026-12-22`. If this file and the spec ever disagree, follow the spec and tell the developer.
 
 - Spec: https://github.com/Flow-Connect-Protocal/flow-connect-protocol/blob/main/spec/2026-12-22/index.md
 - Requirements, machine-readable: https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/requirements.json

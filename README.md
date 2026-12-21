@@ -6,7 +6,7 @@
 
 Created by [Momo Telecommunications](https://momo.tz), the company behind [Momo Business](https://business.momo.tz), and developed in the open by the FCP community.
 
-**Status: Preview, version 2026-12-22.** It will change before it is final; please try it, break it and tell us.
+**Status: Final, version 2026-12-22.** Ready for production. The requirements of this version do not change: new features and fixes arrive as new dated versions, and every action and trigger carries its own revision, so a running flow never breaks. Build on it and tell us what you find.
 
 Website: [business.momo.tz/fcp](https://business.momo.tz/fcp) · Organisation: [github.com/Flow-Connect-Protocal](https://github.com/Flow-Connect-Protocal)
 
@@ -174,7 +174,7 @@ Other assistants that read `SKILL.md` folders install them the same way, in thei
 
 | Path | Contents |
 |---|---|
-| [`spec/2026-12-22/`](spec/2026-12-22/index.md) | The specification, version 2026-12-22 (Preview): 14 chapters and 2 appendices. Every requirement has a stable ID. Each version has its own dated folder; the next one is prepared in `spec/draft/` ([CONTRIBUTING.md](CONTRIBUTING.md#versions-and-folders)). |
+| [`spec/2026-12-22/`](spec/2026-12-22/index.md) | The specification, version 2026-12-22 (Final): 14 chapters and 2 appendices. Every requirement has a stable ID. Each version has its own dated folder; the next one is prepared in `spec/draft/` ([CONTRIBUTING.md](CONTRIBUTING.md#versions-and-folders)). |
 | [`spec/2026-12-22/requirements.json`](spec/2026-12-22/requirements.json) | All requirements, machine-readable, generated from the chapters. |
 | [`schema/2026-12-22/`](schema/2026-12-22/) | JSON Schemas (2020-12) for the manifest and every message. |
 | [`examples/`](examples/) | Example manifests and messages. |

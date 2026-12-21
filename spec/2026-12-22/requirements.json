@@ -1,6 +1,6 @@
 {
   "protocol_version": "2026-12-22",
-  "status": "preview",
+  "status": "final",
   "note": "Generated from the requirement lines in spec/2026-12-22/*.md by npm run requirements. Do not edit by hand.",
   "count": 305,
   "summary": {

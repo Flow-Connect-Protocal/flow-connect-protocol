@@ -2,9 +2,9 @@
 
 All notable changes to the Flow Connect Protocol are recorded here. Protocol versions are dates (`YYYY-MM-DD`), as in MCP; a new date is published only for breaking changes. Additive changes are listed under the current draft.
 
-## 2026-12-22 (Preview)
+## 2026-12-22
 
-First public version, released as a preview: feedback welcome, details may still change before 1.0.
+First public version, final and ready for production. It was first labelled Preview and was marked final the same day; its requirements no longer change, and later changes come as new dated versions.
 
 - Four verbs over stateless HTTPS + JSON: **Discover**, **Call**, **Resume**, **Trigger**.
 - System-declared **outcomes**, each with its own typed output, so flows branch deterministically without AI.

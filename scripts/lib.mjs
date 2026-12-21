@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const PROTOCOL_VERSION = "2026-12-22";
-export const PROTOCOL_STATUS = "preview";
+export const PROTOCOL_STATUS = "final";
 // Folder under spec/ and schema/ that the scripts work on: the dated folder of
 // the current version, or "draft" while the next version is being prepared
 // (see CONTRIBUTING.md, "Versions and folders").

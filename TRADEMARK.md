@@ -22,7 +22,7 @@ The specification, schemas and code of FCP are free to use under open licences. 
 
 Larger commercial vendors may also self-certify; the project may later offer an optional verification service or require a published report. Any such change will be made under [GOVERNANCE.md](GOVERNANCE.md), with notice.
 
-**Until the conformance suite exists, nobody, including the originating organisation, may call a product "FCP compatible".** Use "implements FCP 2026-12-22 (preview)" instead.
+**Until the conformance suite exists, nobody, including the originating organisation, may call a product "FCP compatible".** Use "implements FCP 2026-12-22" instead.
 
 ## Not allowed
 

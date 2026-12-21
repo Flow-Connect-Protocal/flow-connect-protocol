@@ -7,7 +7,7 @@ description: Adds Flow Connect Protocol (FCP) support to a flow builder or workf
 
 You are adding FCP to a **host**: a flow builder together with the runner that executes its flows. Implement it once and every conformant system works in every flow. FCP standardises only the seam between a step and a system; the canvas, flow format, templating, channel rendering and wording stay the builder's own (§1.6). Work in the project's language and framework; no FCP SDK exists yet (SDKs are coming).
 
-The specification is the authority. Rules below cite requirement IDs (`FCP-XXX-nnn`) and sections (§) of FCP `2026-12-22` (Preview); when in doubt, read the spec and follow it.
+The specification is the authority. Rules below cite requirement IDs (`FCP-XXX-nnn`) and sections (§) of FCP `2026-12-22`; when in doubt, read the spec and follow it.
 
 - Spec: https://github.com/Flow-Connect-Protocal/flow-connect-protocol/blob/main/spec/2026-12-22/index.md
 - Requirements: https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/requirements.json

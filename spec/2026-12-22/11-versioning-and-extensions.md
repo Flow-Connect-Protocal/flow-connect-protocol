@@ -4,7 +4,7 @@ Flows run for years. A saved flow has to keep working after the system ships new
 
 ## 11.1 Protocol version
 
-The protocol version is the date this specification was published, written `YYYY-MM-DD`. This version is `2026-12-22`, published as a preview: it may still change before the first final version. Each version lives in its own folders, `spec/2026-12-22/` and `schema/2026-12-22/`, and its schemas have `$id`s under `https://flowconnectprotocol.org/schema/2026-12-22/`; the next version is prepared in `draft/` folders. Hosts send it on every request; systems answer with the version they speak.
+The protocol version is the date this specification was published, written `YYYY-MM-DD`. This version is `2026-12-22`, a final version: its requirements, schemas and examples do not change, and a published version takes only editorial fixes that change no requirement. Each version lives in its own folders, `spec/2026-12-22/` and `schema/2026-12-22/`, and its schemas have `$id`s under `https://flowconnectprotocol.org/schema/2026-12-22/`; the next version is prepared in `draft/` folders. Hosts send it on every request; systems answer with the version they speak.
 
 ```http
 FCP-Version: 2026-12-22
