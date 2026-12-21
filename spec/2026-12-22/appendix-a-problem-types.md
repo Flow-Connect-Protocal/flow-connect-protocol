@@ -26,15 +26,15 @@ Problem text is never shown to the people a flow talks with as-is; the flow deci
 
 | Short name | Status | Retryable | When |
 |---|---|---|---|
-| `invalid_input` | 400 | no | `input` does not validate; a non-read action was called without `Idempotency-Key`; an options request names an unknown field; an invalid `test_outcome`; a subscription's `filter` or `url` fails its checks. |
+| `invalid_input` | 400 | no | `input` does not validate; a non-read action was called without `Idempotency-Key`; an options request names an unknown field; an invalid `test_outcome`; `mode` `"test"` sent to a system that does not list `test_mode`; a subscription's `filter` or `url` fails its checks. |
 | `unsupported_version` | 400 | no | `FCP-Version` is missing or not supported. Carries `supported_versions`. |
 | `unauthorized` | 401 | no | Credentials or signature missing, invalid or expired. |
-| `forbidden` | 403 | no | Valid credentials that may not use this action, or test-only credentials used live. |
+| `forbidden` | 403 | no | Valid credentials that may not use this action, test-only credentials used live, or a live call or subscription (or one without `mode`) sent to a `base_url` that serves only test mode. |
 | `quota_exceeded` | 403 | no | A contractual quota (per day, month or plan) is used up. Waiting a few seconds will not help; compare `rate_limited`. |
 | `unknown_action` | 404 | no | No such action id. |
 | `unknown_revision` | 404 | no | The action exists but not at this revision, for example after its sunset. Carries `supported_revisions`. |
 | `in_flight` | 409 | yes | A request with the same Idempotency-Key is still being processed. |
-| `gone` | 410 | no | The operation, subscription or resume token is unknown, expired, cancelled or already used. |
+| `gone` | 410 | no | The operation, subscription or resume token is unknown, expired, cancelled or already used; or a cancel (`DELETE {status_url}`) reached an operation that already has a final result, which stands ([6.6](06-resume.md#66-cancel)). |
 | `idempotency_mismatch` | 422 | no | The Idempotency-Key was used before with a different request. |
 | `rate_limited` | 429 | yes | Too many requests; retry after `Retry-After`. |
 | `partial_failure` | 500 | no | The call failed after some effects happened and could not be undone. Carries `not_undone`. |

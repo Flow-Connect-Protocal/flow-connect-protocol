@@ -112,6 +112,24 @@ Flow authors need to try a flow end to end without moving money, messaging real 
 - **[FCP-PROF-025]** _(host · test_mode)_ A host MUST NOT let a test-mode event start or wake a live run, nor a live event a test run.
 - **[FCP-PROF-036]** _(system · test_mode)_ When `context.test_outcome` names an outcome that is enabled for the input and listed in the `resolves_to` of a pending outcome, a system MUST answer with that pending outcome and an operation whose `poll_after_s` is at most 10, and MUST give the operation the named final outcome within those seconds, so that the first poll after `poll_after_s`, and any resume push, carries it.
 
+### Test and live on different base URLs
+
+Some systems serve test mode from a separate deployment, a sandbox with its own `base_url`, manifest and test-only credentials, and live mode from another. Both are the same system, so both manifests carry the same `system.id` ([2.2](02-data-model.md#22-identifiers)) and the same declarations; only `capabilities`, where the sandbox lists `test_mode`, and `auth` differ, besides `base_url` and the URLs on its origin. Because a revision number is never reused for a different declaration ([FCP-VER-006](11-versioning-and-extensions.md#112-revisions)), an action or trigger with the same id and revision is then the same contract on both sides.
+
+A host creates one connection for each `base_url` (2.11). An author builds and tests a flow on the sandbox connection, then moves it to the live connection, which a host allows only when the declarations match ([FCP-DISC-031](02-data-model.md#211-connections)). The sandbox refuses live requests (FCP-PROF-039), and a live deployment whose manifest does not list `test_mode` refuses test requests (FCP-PROF-038).
+
+- **[FCP-PROF-037]** _(system · test_mode)_ A system that serves test mode and live mode from different `base_url`s MUST use the same `system.id` in both manifests and MUST keep their action ids, revisions, outcomes and triggers identical, so that only `capabilities` and `auth` differ between the two manifests, besides `base_url` and the URLs on its origin.
+
+### Refusing the wrong mode
+
+`mode` is `live` or `test`, and an absent `mode` (possible only in a subscription request) always means live. A system never quietly runs a request in the other mode:
+
+- A system that does not list `test_mode` cannot keep a test call free of real effects, so it refuses `mode` `"test"` instead of running the call live. The rule binds every system, so its level is `core`.
+- A `base_url` that serves only test mode refuses live requests, and requests without `mode`, with `forbidden`, as it refuses test-only credentials used live (FCP-PROF-022). It never reads an absent `mode` as `"test"`: a host that sent no `mode` believes it holds a live subscription, so if the system created a test one instead, every event would carry `fcpmode` `"test"` and the host would drop each of them under FCP-PROF-025, a failure nobody sees.
+
+- **[FCP-PROF-038]** _(system · core)_ A system whose manifest does not list `test_mode` MUST answer `invalid_input` to a call or subscription request whose `mode` is `"test"`, and MUST NOT perform it as a live request.
+- **[FCP-PROF-039]** _(system · test_mode)_ At a `base_url` that serves only test mode, such as a sandbox whose credentials are valid only for test mode (FCP-PROF-022), a system MUST answer `forbidden` to every call and subscription request whose `mode` is absent or `"live"`, and MUST NOT treat an absent `mode` as `"test"`.
+
 ## 13.4 `worker_pull` (provisional)
 
 Some systems accept no inbound traffic at all: a clinic's on-premises records server, a cooperative's core banking host behind a firewall. With `worker_pull`, the system runs a worker that fetches calls from the host as jobs and reports their results. The host gives each pull-mode connection a `jobs_url` and a worker credential.

@@ -10,7 +10,9 @@
 | Outcomes | an outcome added that is not `optional`; an outcome removed or renamed; a class changed; `resolves_to` changed; `per_item_of` or `enabled_by` changed |
 | Output | a member removed or renamed; a type changed; a required member made optional; an enum value added to a member flows branch on |
 | Behaviour | `effects` widened (for example a read-only action now writes); latency class slowed; a context field becomes `required` |
-| Triggers | the payload changes as Output does; `subject` or `correlation` changed; `filter` narrowed |
+| Triggers | the payload changes as Output does, including an enum value added to a payload member; `subject` or `correlation` changed; `filter` narrowed |
+
+An enum value added to a trigger payload is breaking exactly as for an action output: flows that branch on the member have no path for it, so it needs a new trigger revision. `diff-manifests.mjs` reports it as breaking, and as a blocker inside an existing revision. Advise listing every value up front, or one trigger per kind of event.
 
 ## Compatible changes (keep the revision)
 

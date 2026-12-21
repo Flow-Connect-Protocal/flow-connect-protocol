@@ -23,7 +23,7 @@ Rules from chapters 2, 3, 9 and 11 of FCP `2026-12-22`, for the system side. Sec
 | Member | Required | Notes |
 |---|---|---|
 | `fcp` | yes | `"2026-12-22"` (M3). |
-| `system` | yes | `id` (reverse-DNS name under a domain you control, M2), `name` (language map); optional `description`, `docs_url`, `icon_url`, `terms_url`, `privacy_url`, `support` (`url`, `email`). |
+| `system` | yes | `id` (reverse-DNS name under a domain you control, M2; it names the system, not a deployment, so a test and a live manifest of the same system share it, FCP-PROF-037), `name` (language map); optional `description`, `docs_url`, `icon_url`, `terms_url`, `privacy_url`, `support` (`url`, `email`). |
 | `base_url` | yes | Absolute https URL, no query, no fragment, no trailing slash (M4). Calls go to `{base_url}/actions/{id}`, options to `{base_url}/options`, subscriptions to `{base_url}/subscriptions`, poll delivery to `{base_url}/events`. |
 | `languages` | yes | BCP 47 tags; the first is the default (§2.3). |
 | `capabilities` | yes | Levels and profiles implemented, always `core` (M3, FCP-CONF-001): `core`, `async`, `triggers`, `options`, `conversational`, `realtime`, `test_mode`, `worker_pull`, `http_signatures`, or reverse-DNS extension values. |
@@ -70,12 +70,12 @@ Rules from chapters 2, 3, 9 and 11 of FCP `2026-12-22`, for the system side. Sec
 | `latency` | yes | `instant`, `interactive`, `slow`, `deferred`: how long until the final outcome is known, at p99 (§2.10, FCP-DISC-012; see [Latency classes](#latency-classes)). |
 | `input` | yes | Input-subset schema, root `type: object` (M6, M7). |
 | `outcomes` | yes | §5.2; at least one (M9). |
-| `examples` | yes | `{ title?, input, outcome, item?, output }`; at least one (M12). |
+| `examples` | yes | `{ title?, input, outcome, item?, output, context? }`; at least one (M12). `context.locale` names the locale the example shows (§3.4). |
 | `context` | no | Requested context fields (below). |
 | `deprecated`, `sunset`, `replaced_by` | no | Lifecycle (below). |
 | `ext` | no | Extension data. |
 
-Effects drive host behaviour: an author or administrator must confirm before publishing a flow that uses `money`, `irreversible` or an unknown effect (FCP-SEC-028), and the MCP binding maps effects to tool annotations (§14.4). Hosts treat effects as advisory; their own policy wins (FCP-SEC-027).
+Effects drive host behaviour: an author or administrator must confirm before publishing a flow that uses `money`, `irreversible` or an unknown effect (FCP-SEC-028), and the MCP binding maps effects to tool annotations (§14.4). Hosts treat effects as advisory; their own policy wins (FCP-SEC-027). A short-lived draft that a later call consumes (a quote, a cart, a hold) is `writes`, not `reads` (FCP-SEC-029); `writes` alone does not make hosts ask the person for confirmation (§2.9).
 
 ## Context requests
 
@@ -95,6 +95,7 @@ The core context (`run_id`, `step_id`, `visit`, `locale`, `timezone`, `deadline_
 
 - Every action has at least one example; each names a declared outcome, and its `input` and `output` validate against the input schema and that outcome's output schema (M12). For `per_item_of` outcomes, `item` names one of the input's items.
 - Give at least one example per outcome (FCP-DISC-025). Hosts let authors simulate a step offline from them (FCP-CONF-008).
+- When an output's text follows `context.locale` (for example `choices` titles, FCP-PROF-009), give one example per language and add `"context": { "locale": "sw-TZ" }` to each (§3.4). A host simulating a run picks the example whose locale matches, as it does for language maps. The validator warns when a locale matches no entry of `languages`.
 - Use fictional data. Examples are public.
 
 ## Size and the action index
@@ -126,7 +127,9 @@ The synchronous answer is a separate limit: every answer, the 202 with a pending
 | Outcomes | an outcome added that is not `optional`; an outcome removed or renamed; a class changed; `resolves_to` changed; `per_item_of` or `enabled_by` changed |
 | Output | a member removed or renamed; a type changed; a required member made optional; an enum value added to a member flows branch on |
 | Behaviour | `effects` widened (for example a read-only action now writes); latency class slowed; a context field becomes `required` |
-| Triggers | the payload changes as Output does; `subject` or `correlation` changed; `filter` narrowed |
+| Triggers | the payload changes as Output does, including an enum value added to a payload member; `subject` or `correlation` changed; `filter` narrowed |
+
+A new enum value in a trigger payload needs a new trigger revision, exactly as for an action output. List every value up front, or declare one trigger per kind of event.
 
 Compatible (same revision): new optional input members; new output members; new `optional` outcomes; text and translations; new examples; looser input constraints; new context requests that are not `required`.
 

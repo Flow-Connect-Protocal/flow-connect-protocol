@@ -155,7 +155,12 @@ function cmp(a0, b0, path, mode, roots, label) {
       if (removed.length) add("breaking", at, `enum value(s) removed: ${removed.join(", ")} (§11.2 ${row})`);
       if (added.length) add("compatible", at, `enum value(s) added: ${added.join(", ")} (looser input constraint)`);
     } else {
-      if (added.length) add("breaking", at, `enum value(s) added: ${added.join(", ")} (§11.2 ${row}: breaking when flows branch on this member)`);
+      if (added.length) {
+        const why = label.startsWith("payload")
+          ? "an enum value added to a trigger payload needs a new trigger revision, exactly as for an action output"
+          : "breaking when flows branch on this member";
+        add("breaking", at, `enum value(s) added: ${added.join(", ")} (§11.2 ${row}: ${why})`);
+      }
       if (removed.length) add("info", at, `enum value(s) no longer produced: ${removed.join(", ")}`);
     }
   } else if (ea && !eb) add(isInput ? "compatible" : "check", at, "enum removed");

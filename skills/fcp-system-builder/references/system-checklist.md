@@ -8,9 +8,9 @@ Regenerate from a clone of the repository (change `core` and `system` as needed)
 node -e 'const r=require("./spec/2026-12-22/requirements.json").requirements;for(const x of r)if(x.level==="core"&&x.keyword==="MUST"&&x.applies_to!=="host")console.log(x.id,x.text)'
 ```
 
-Core IDs at a glance: FCP-DISC-001, 011, 012, 014, 016, 017, 019, 022, 023, 029 · FCP-CALL-005, 006, 007, 008, 016, 017 · FCP-OUT-001, 002, 003, 009, 010 · FCP-ERR-001, 002, 003, 005 · FCP-SEC-001, 010, 011, 014, 015, 029 · FCP-REL-001, 005, 006, 007, 008, 009, 027 · FCP-VER-002, 003, 005, 006, 008, 009, 013, 014, 016, 017, 018, 020 · FCP-CONF-001, 002.
+Core IDs at a glance: FCP-DISC-001, 011, 012, 014, 016, 017, 019, 022, 023, 029 · FCP-CALL-005, 006, 007, 008, 016, 017 · FCP-OUT-001, 002, 003, 009, 010 · FCP-ERR-001, 002, 003, 005 · FCP-SEC-001, 010, 011, 014, 015, 029 · FCP-REL-001, 005, 006, 007, 008, 009, 027 · FCP-VER-002, 003, 005, 006, 008, 009, 013, 014, 016, 017, 018, 020 · FCP-CONF-001, 002 · FCP-PROF-038.
 
-## Level `core`: system MUST (52)
+## Level `core`: system MUST (53)
 
 
 ### Data model (chapter 2)
@@ -89,7 +89,11 @@ Core IDs at a glance: FCP-DISC-001, 011, 012, 014, 016, 017, 019, 022, 023, 029 
 - [ ] **FCP-CONF-001** A system MUST list in `capabilities` every level and profile it implements, always including `core`, and MUST NOT list one it does not implement.
 - [ ] **FCP-CONF-002** An implementation that claims a level or profile MUST meet every MUST requirement of the `core` level and of the claimed level or profile that applies to its role.
 
-## Level `async`: system MUST (19)
+### Profiles (chapter 13)
+
+- [ ] **FCP-PROF-038** A system whose manifest does not list `test_mode` MUST answer `invalid_input` to a call or subscription request whose `mode` is `"test"`, and MUST NOT perform it as a live request.
+
+## Level `async`: system MUST (20)
 
 
 ### Outcomes and errors (chapter 5)
@@ -111,7 +115,8 @@ Core IDs at a glance: FCP-DISC-001, 011, 012, 014, 016, 017, 019, 022, 023, 029 
 - [ ] **FCP-RES-016** A resume POST MUST carry `FCP-Version`, `Content-Type: application/json`, a Standard Webhooks signature, and a body that validates against `resume-request.schema.json#/$defs/final`.
 - [ ] **FCP-RES-017** A system MUST NOT send a resume after `resume.expires_at`, as extended by heartbeats the host granted.
 - [ ] **FCP-RES-018** Retries of one resume delivery MUST reuse its `webhook-id`, and a system MUST stop retrying on any 2xx, 400, 401, 403, 404 or 410 reply, and no later than 72 hours after the first attempt.
-- [ ] **FCP-RES-026** A system that does not support cancellation MUST answer `DELETE {status_url}` with 405, and after a cancellation it accepted MUST NOT deliver a resume for that operation.
+- [ ] **FCP-RES-026** A system that does not support cancellation MUST answer `DELETE {status_url}` for a pending operation with 405, and after a cancellation it accepted MUST NOT deliver a resume for that operation.
+- [ ] **FCP-RES-035** After an operation has reached a final result, a system MUST answer `DELETE {status_url}` with 410 and the problem `gone`, MUST NOT undo or change that result, and MUST keep answering `GET {status_url}` with the same final envelope at least until the operation's `expires_at`.
 
 ### Security (chapter 9)
 
@@ -176,7 +181,7 @@ Core IDs at a glance: FCP-DISC-001, 011, 012, 014, 016, 017, 019, 022, 023, 029 
 - [ ] **FCP-PROF-013** A system that claims `realtime` MUST answer calls to its `instant` actions within 1 second and to its `interactive` actions within 3 seconds at the 99th percentile, measured from receiving the request to sending the last byte of the response.
 - [ ] **FCP-PROF-014** For an action that declares a pending outcome, a system that claims `realtime` MUST return the pending result within 3 seconds whenever it cannot return a final outcome within that time.
 
-## Level `test_mode`: system MUST (6)
+## Level `test_mode`: system MUST (8)
 
 
 ### Profiles (chapter 13)
@@ -187,6 +192,8 @@ Core IDs at a glance: FCP-DISC-001, 011, 012, 014, 016, 017, 019, 022, 023, 029 
 - [ ] **FCP-PROF-021** A system MUST keep stored idempotency responses for test mode separate from those for live mode.
 - [ ] **FCP-PROF-024** Events of a subscription created with `mode` `"test"` MUST carry `fcpmode` `"test"`, and a system MUST NOT send test events to a live subscription.
 - [ ] **FCP-PROF-036** When `context.test_outcome` names an outcome that is enabled for the input and listed in the `resolves_to` of a pending outcome, a system MUST answer with that pending outcome and an operation whose `poll_after_s` is at most 10, and MUST give the operation the named final outcome within those seconds, so that the first poll after `poll_after_s`, and any resume push, carries it.
+- [ ] **FCP-PROF-037** A system that serves test mode and live mode from different `base_url`s MUST use the same `system.id` in both manifests and MUST keep their action ids, revisions, outcomes and triggers identical, so that only `capabilities` and `auth` differ between the two manifests, besides `base_url` and the URLs on its origin.
+- [ ] **FCP-PROF-039** At a `base_url` that serves only test mode, such as a sandbox whose credentials are valid only for test mode (FCP-PROF-022), a system MUST answer `forbidden` to every call and subscription request whose `mode` is absent or `"live"`, and MUST NOT treat an absent `mode` as `"test"`.
 
 ## Level `worker_pull`: system MUST (2)
 

@@ -50,7 +50,7 @@ Ignore members you do not recognise (FCP-VER-013) and unknown values of open voc
 §4.2, in this order:
 
 1. **Version**: `FCP-Version` missing or unsupported → `unsupported_version` (400) listing every version you support in `supported_versions` (FCP-VER-002, FCP-ERR-003).
-2. **Credentials**: missing, invalid or expired → `unauthorized` (401); valid but not allowed this action (or test-only credentials used live, FCP-PROF-022) → `forbidden` (403).
+2. **Credentials**: missing, invalid or expired → `unauthorized` (401); valid but not allowed this action (or test-only credentials used live, FCP-PROF-022) → `forbidden` (403). **Mode**: `context.mode` `"test"` when you do not list `test_mode` → `invalid_input` (400), never run it live (FCP-PROF-038); at a `base_url` that serves only test mode, `"live"` → `forbidden` (FCP-PROF-039).
 3. **Action id**: not served → `unknown_action` (404). **Revision**: known action, revision not served → `unknown_revision` (404), listing every revision you serve in `supported_revisions` (FCP-CALL-007, FCP-ERR-003, FCP-VER-009). None of the problems of steps 1 to 3 is stored against the Idempotency-Key (FCP-REL-027).
 4. **Idempotency-Key**: replay a stored final response if there is one (below).
 5. **Input**: validate against the requested revision's input schema with full JSON Schema 2020-12; on failure `invalid_input` (400), ideally with `errors: [{ pointer, detail }]` (FCP-CALL-006, FCP-ERR-004).
@@ -90,15 +90,15 @@ RFC 9457, `application/problem+json`, body validating against `problem.schema.js
 
 | Type | Status | Retryable | When |
 |---|---|---|---|
-| `invalid_input` | 400 | no | input fails its schema; non-read action without `Idempotency-Key`; unknown options field; invalid `test_outcome`; a subscription's `filter` or `url` fails its checks |
+| `invalid_input` | 400 | no | input fails its schema; non-read action without `Idempotency-Key`; unknown options field; invalid `test_outcome`; `mode` `"test"` when you do not list `test_mode`; a subscription's `filter` or `url` fails its checks |
 | `unsupported_version` | 400 | no | `FCP-Version` missing or unsupported |
 | `unauthorized` | 401 | no | credentials or signature missing, invalid or expired |
-| `forbidden` | 403 | no | valid credentials that may not use this action, or test-only credentials used live |
+| `forbidden` | 403 | no | valid credentials that may not use this action, test-only credentials used live, or a live (or mode-less) request to a test-only `base_url` |
 | `quota_exceeded` | 403 | no | a contractual quota (day, month, plan) is used up |
 | `unknown_action` | 404 | no | no such action id |
 | `unknown_revision` | 404 | no | action exists, revision does not (e.g. after its sunset); `supported_revisions` required |
 | `in_flight` | 409 | yes | the same Idempotency-Key is still being processed |
-| `gone` | 410 | no | operation, subscription or resume token unknown, expired, cancelled or used |
+| `gone` | 410 | no | operation, subscription or resume token unknown, expired, cancelled or used; a cancel of an operation that already has a final result (FCP-RES-035) |
 | `idempotency_mismatch` | 422 | no | key used before with a different request |
 | `rate_limited` | 429 | yes | too many requests; `Retry-After` required |
 | `partial_failure` | 500 | no | some effects happened and could not be undone; `not_undone` required |
@@ -147,6 +147,8 @@ Where the effect leaves your system (a payment provider, an SMS gateway), pass y
 
 ## Test mode
 
+Whether or not you list `test_mode`, never run a request in the other mode. Without the profile, answer `invalid_input` to a call or subscription whose `mode` is `"test"`; never perform it live (FCP-PROF-038, level `core`). An absent `mode` (possible only in a subscription request) always means live.
+
 Profile `test_mode` (§13.3), only if you list it:
 
 - Accept `context.mode: "test"` on every action; a test call has no real-world effect: no money moved, no person contacted, no change visible to live calls (FCP-PROF-018).
@@ -155,6 +157,8 @@ Profile `test_mode` (§13.3), only if you list it:
 - When that outcome is in the `resolves_to` of a pending outcome, answer 202 with the pending outcome and an operation whose `poll_after_s` is at most 10, and make the named final outcome the operation's result within those seconds, on the next poll and on any resume push (FCP-PROF-036). This is how a host tests both halves of a pending action without a real payer or reviewer. The repository's `examples/messages/call-test-mode-pending.json` shows the call.
 - Keep test idempotency records apart from live ones (FCP-PROF-021).
 - Test-only credentials are allowed; answer `forbidden` when they are used live (FCP-PROF-022). Auth type `none` is for test mode only (FCP-SEC-010).
+- A sandbox on its own `base_url` answers `forbidden` to every call and subscription whose `mode` is absent or `"live"`, and never reads an absent `mode` as `"test"` (FCP-PROF-039). Otherwise the host would hold what it thinks is a live subscription, receive events marked `fcpmode: "test"`, and drop every one of them (FCP-PROF-025).
+- Serving test and live from different `base_url`s: the same `system.id` in both manifests, identical action ids, revisions, outcomes and triggers; only `capabilities` and `auth` differ (FCP-PROF-037).
 
 ## Other profiles
 

@@ -83,7 +83,7 @@ check_final(wait, envelope, schema):                                # the same c
 
 ## The poller
 
-- Poll `GET {status_url}` with the connection's credentials and `FCP-Version`, never sooner than `poll_after_s` after the 202 or the latest `Retry-After` (FCP-RES-014). Use backoff when the system does not say.
+- Poll `GET {status_url}` with the connection's credentials and `FCP-Version`, never sooner than `poll_after_s` after the 202 or the latest `Retry-After` (FCP-RES-014), except for the poll at the wait's expiry and the poll right after a cancel answered 410 (below). Use backoff when the system does not say.
 - 202 with the pending result: still pending; schedule the next poll.
 - 200 with `{ operation_id, outcome, output, item? }`: run `check_final(wait, body, "operation-status.schema.json#/$defs/final")`; on success resolve the wait as above, on failure end it on `error` with the problem type returned (FCP-RES-032).
 - 410 `gone` before the wait's expiry: the operation will never have a final outcome; end the wait on `error` with `gone` (FCP-RES-033). At the expiry itself, take `timeout` as usual.
@@ -92,8 +92,23 @@ check_final(wait, envelope, schema):                                # the same c
 
 ## Expiry, timeout and cancel
 
-- At expiry, poll once more (FCP-RES-029); if still no final result, take `timeout` (FCP-RES-028). Answer any later push with 410.
+- The wait's expiry is the earlier of `resume.expires_at` and `operation.expires_at`, moved by granted heartbeats. At expiry (§6.7):
+
+  ```text
+  on_expiry(wait):
+      r = poll(wait.status_url)                              # once more, Retry-After or not (FCP-RES-029)
+      if r is final:  return resolve_or_error(wait, r)       # check_final decides (FCP-RES-032)
+      if r is 410:    return take_timeout(wait)              # at the expiry, gone means timeout (§6.3)
+      d = delete(wait.status_url)                            # still pending, or no usable answer (FCP-RES-024)
+      if d is 410:                                           # it reached a final result after the last poll
+          r = poll(wait.status_url)                          # at once (FCP-RES-036)
+          if r is final: return resolve_or_error(wait, r)    # follow it instead of timeout
+      return take_timeout(wait)                              # 204, 405, no answer, or no final result (FCP-RES-028)
+  ```
+
+  The wait stays open until this returns: a valid push that arrives meanwhile is the first final result (§6.4 row 7) and ends it. After that, answer later pushes with 410, except a repeat of the result you accepted (200).
 - When a run stops waiting early (the person hung up, an operator ended the run), send `DELETE {status_url}` (FCP-RES-024). 204 means cancelled; 405 means the system cannot cancel. Either way mark the wait cancelled and answer later pushes with 410.
+- A 410 to a cancel means the operation already has a final result, which the system keeps (FCP-RES-035). Poll at once: if the run is still at the step (the expiry case above), follow the final outcome; if it has already left the step, record the result in the audit log and change nothing (FCP-RES-036). A later push for that wait still gets 410, which tells the system its result was not used.
 - On real-time channels, decide before publishing what the person hears while the run holds (a message, a menu, or ending the session and continuing over SMS). FCP does not define it.
 
 ## Subscriptions

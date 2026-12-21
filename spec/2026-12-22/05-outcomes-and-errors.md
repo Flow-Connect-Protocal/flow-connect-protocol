@@ -46,6 +46,17 @@ Anything a flow author would want to draw as a separate path is a declared outco
 
 Every action declares at least one outcome; outcome names are unique within the action and are never `error` or `timeout`, which are reserved exits (manifest check M9, [3.7](03-discover.md#37-manifest-checks)).
 
+### Actions that read a state
+
+Many actions read the state of something: a bill, an order, a ride, an application. Two shapes work, and the choice depends on what flows do with the answer:
+
+- **One outcome per state** when a flow acts differently in each state: offers to cancel a ride that is still searching, shows the driver of one that is assigned. Each outcome carries the output its state needs, and states that lead to the same place share a next step ([FCP-OUT-016](#54-rendering-an-action-as-a-step)). A state that is rarely returned and that most flows need not handle can be declared `optional` (5.5): authors may leave its exit unwired, and the host routes it to its flow-level handler.
+- **One success outcome with a `status` member** when a flow only reports the state: says it, shows it or stores it. The output's `status` is an `enum` of every state, and an author who does want to branch on it uses the host's own condition or switch step on that member. The determinism rule still holds: the action's result is that the state was read, and the state is data in its output, like an amount or a date.
+
+In the Tanzanian water-utility example, `get_bill` reports `status` `current` or `overdue` in its `found` output and declares the rarely seen `account_closed` as an optional outcome.
+
+Either way, list every state in the first revision. A new outcome that is not `optional`, and a new value in an output enum that flows branch on, each need a new revision; a new `optional` outcome does not ([11.2](11-versioning-and-extensions.md#112-revisions)).
+
 ## 5.3 Outcome classes and reserved exits
 
 | Class | Produced by | Wire | Host behaviour | Examples |
@@ -71,6 +82,10 @@ A host turns an action into a step. The step's form comes from `input`; its exit
 
 - **[FCP-OUT-006]** _(host · core)_ A host MUST render every action as a step whose exits are its effective outcomes plus the reserved exits `error` and `timeout`.
 - **[FCP-OUT-007]** _(host · core)_ A host MUST NOT allow a flow version to be published while the exit of a non-optional effective outcome is unwired.
+
+An action that declares one outcome per state often has several exits that lead to the same place.
+
+- **[FCP-OUT-016]** _(host · core)_ A host SHOULD let an author connect the exits of several outcomes of one step to the same next step.
 
 ## 5.5 Optional outcomes
 

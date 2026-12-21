@@ -74,7 +74,7 @@ webhook-timestamp: 1808936400
 webhook-signature: v1,<base64 HMAC-SHA256 over "msg_2QxW9d.1808936400.<raw body>"> v1,<signature with the next secret>
 ```
 
-The system issues the signing secret with the account's credentials (`whsec_` followed by base64 of at least 24 random bytes) and shows it once; the user enters it in the host when creating the connection. Host-to-system calls are authenticated by credentials; the `http_signatures` profile adds RFC 9421 signatures for regulated systems ([13.5](13-profiles.md#135-http_signatures)).
+The system issues the signing secret with the account's credentials (`whsec_` followed by base64 of at least 24 random bytes) and shows it once; the user enters it in the host when creating the connection. Host-to-system calls are authenticated by credentials; the `http_signatures` profile adds RFC 9421 signatures for regulated systems ([13.5](13-profiles.md#135-http_signatures-provisional)).
 
 The rules below apply to every signed message: resumes and heartbeats (level `async`) and event deliveries (level `triggers`). A requirement belongs to one level, so the rules are written for `async` and restated for `triggers` by FCP-SEC-018, FCP-SEC-034 and FCP-SEC-035. A system or host that implements only `triggers` meets them all the same.
 
@@ -99,6 +99,8 @@ The webhook-era habit of posting "the whole session" to any URL is how personal 
 ## 9.9 Metadata is advisory
 
 Effects, latency classes and manifest text are claims by the system. They help hosts and authors decide; they do not replace the host's own policy.
+
+Confirmation is for the effects that carry real weight. `writes` alone does not call for it: a quote, a cart or a hold that a later call consumes is `writes` ([2.9](02-data-model.md#29-effects)), and a host that asked for confirmation of every draft would teach authors and people to confirm without reading.
 
 - **[FCP-SEC-027]** _(host · core)_ A host MUST treat `effects`, latency classes and all manifest text as advisory claims, and its local policy MUST take precedence over them.
 - **[FCP-SEC-028]** _(host · core)_ A host MUST require explicit confirmation by the flow author or an administrator before publishing a flow version that uses an action whose effects include `money`, `irreversible`, or an effect value the host does not recognise.

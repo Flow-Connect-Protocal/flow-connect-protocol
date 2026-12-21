@@ -29,7 +29,9 @@ Every action and every trigger has an integer `revision`. Saved flow versions an
 | Outcomes | an outcome added that is not `optional`; an outcome removed or renamed; a class changed; `resolves_to` changed; `per_item_of` or `enabled_by` changed |
 | Output | a member removed or renamed; a type changed; a required member made optional; an enum value added to a member flows branch on |
 | Behaviour | `effects` widened (for example a read-only action now writes); latency class slowed; a context field becomes `required` |
-| Triggers | the payload changes as Output does; `subject` or `correlation` changed; `filter` narrowed |
+| Triggers | the payload changes as Output does, including an enum value added to a payload member; `subject` or `correlation` changed; `filter` narrowed |
+
+An enum value added to a trigger payload is breaking exactly as it is for an action output: a flow that branches on the member has no path for the new value, so the trigger needs a new revision. Design for it up front: list every value the member can take in the first revision, or declare a separate trigger for each kind of event.
 
 A deprecated revision carries `deprecated: true` and a `sunset` date (manifest check M13, [3.7](03-discover.md#37-manifest-checks)). The deprecation is announced on the day the manifest first publishes the revision as deprecated with a `sunset` date. The sunset date is at least 12 months after the announcement and never moves earlier, though it may move later. The revision is served through the sunset date and answered with `unknown_revision` after it, so authors always have at least a year to upgrade.
 

@@ -42,7 +42,9 @@ For FCP `2026-12-22`. "Validator" means the repository's `scripts/validate.mjs`,
 
 ## Level and profile claims
 
-- `capabilities` lists exactly what the system implements (FCP-CONF-001). **Person**: ask whether each listed level is really served (subscriptions endpoint for `triggers`, options endpoint for `options`, status URLs for `async`).
+- `capabilities` lists exactly what the system implements (FCP-CONF-001).
+- Without `test_mode`, the system answers a call or subscription with `mode: "test"` with `invalid_input` and never runs it live (FCP-PROF-038, level `core`). **Person**: ask how it handles one.
+- A sandbox on its own `base_url`: same `system.id` and identical action ids, revisions, outcomes and triggers as the live manifest; only `capabilities` and `auth` differ (FCP-PROF-037). Compare the two with `scripts/diff-manifests.mjs`: expect only `capabilities` and `auth` lines. The sandbox answers live or mode-less requests with `forbidden`, never reading an absent `mode` as test (FCP-PROF-039). **Person**: ask whether each listed level is really served (subscriptions endpoint for `triggers`, options endpoint for `options`, status URLs for `async`).
 - Validator: pending outcome needs `async` (FCP-RES-001); `x-fcp-options` needs `options` (FCP-OPT-001); triggers need `triggers` (FCP-TRG-001); conversational context fields need `conversational` (FCP-PROF-001); auth `none` needs `test_mode` (FCP-SEC-010); `http_signatures` block and capability go together (§13.5). It warns when `async` or `options` is listed but unused.
 - `http_signatures.required: true` locks out hosts without that provisional profile (FCP-CONF-007): should-fix unless the operator means it.
 - Extension values (effects, capabilities, context fields, auth types) are reverse-DNS names and extensions are declared in `extensions` (FCP-VER-016, FCP-VER-017); `fcp` and `org.flowconnectprotocol` names are reserved (FCP-VER-020).
@@ -52,6 +54,7 @@ For FCP `2026-12-22`. "Validator" means the repository's `scripts/validate.mjs`,
 **Person**, for every action:
 
 - Every result a flow author could branch on is its own outcome (FCP-OUT-001). Look for outcomes that hide several cases behind a field (`status: "failed" | "expired"` on one `done` outcome); the author then branches on data, and the builder cannot show exits. Should-fix, or blocker when it hides a business refusal.
+- Actions that read a state (§5.2, "Actions that read a state") are the exception that is not one: when flows only report the state, one success outcome with a `status` enum is right, and authors branch with the builder's own switch. When flows act differently per state, expect one outcome per state, with rare states `optional`. Either way every state is listed up front; a later value needs a new revision (§11.2).
 - Business refusals and "not found" are negative outcomes, not problems (Appendix A.4). If docs or examples show a 404 for a missing account, that is a blocker (FCP-OUT-001).
 - Outcome classes are right: `success` for the thing asked for happening, `negative` for a known business refusal, `pending` only when the result truly comes later.
 - Pending outcomes list every final outcome the operation can end in, including expiry or abandonment if those are real (`payment_expired`) (FCP-OUT-004). Missing endings force the host's `timeout` exit to carry business meaning: should-fix.
@@ -84,6 +87,7 @@ For FCP `2026-12-22`. "Validator" means the repository's `scripts/validate.mjs`,
 **Person**. Effects are claims hosts show to authors and use to require confirmation (FCP-SEC-028).
 
 - `["reads"]` only when no call can change state another call could observe (FCP-SEC-029): sending an SMS code, logging a lead, reserving stock are not reads. Blocker.
+- Short-lived drafts that a later call consumes (a quote, a cart, a hold) are `writes`, not `reads`. Do not push back on `writes` for them: hosts do not ask the person to confirm `writes` alone; `money`, `irreversible` and `notifies_person` carry that weight (§2.9).
 - `money` on anything that charges, refunds, reserves funds or prompts a payment. `notifies_person` when the system itself contacts someone. `shares_data` when data leaves to a third party. `irreversible` when it cannot be undone (a sent payment, a deleted record). Missing effects: blocker. Over-declared effects: nit.
 - The connection-test action has effects exactly `["reads"]` (M11).
 
@@ -132,6 +136,7 @@ For FCP `2026-12-22`. "Validator" means the repository's `scripts/validate.mjs`,
 - At least one per outcome (FCP-DISC-025, validator warns). Hosts simulate from them (FCP-CONF-008).
 - Realistic but fictional: example phone ranges, `example` domains, no real customer data.
 - Money and dates in the examples use the right minor units and offsets.
+- Where output text follows `context.locale` (`choices` titles, FCP-PROF-009), one example per language with `context.locale` (§3.4); the validator warns when a locale matches no entry of `languages`.
 
 ## Lifecycle
 

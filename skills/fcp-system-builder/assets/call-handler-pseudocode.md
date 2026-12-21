@@ -12,7 +12,7 @@ STATUS = { invalid_input: 400, unsupported_version: 400, unauthorized: 401, forb
 RETRYABLE = { in_flight, rate_limited, unavailable }
 
 handle_call(http, action_id):
-    # 1. Version, credentials, action, revision
+    # 1. Version, credentials, action, revision, mode
     if http.header("FCP-Version") not in SUPPORTED_VERSIONS:
         return problem("unsupported_version", supported_versions = SUPPORTED_VERSIONS)     # FCP-VER-002, FCP-ERR-003
     account = authenticate(http)                        # only credentials you issued (FCP-SEC-011)
@@ -29,7 +29,11 @@ handle_call(http, action_id):
         return problem("unknown_revision", supported_revisions = action.served_revisions()) # FCP-CALL-007, FCP-ERR-003
     if not account.may_use(action) or (account.test_only and body.context.mode == "live"):
         return problem("forbidden")                                                         # FCP-PROF-022
-    mode = body.context.mode                            # "live" or "test" (test only if you list test_mode)
+    mode = body.context.mode                            # "live" or "test"; never run a request in the other mode
+    if mode == "test" and "test_mode" not in MANIFEST.capabilities:
+        return problem("invalid_input", detail = "this system has no test mode")            # never run it live (FCP-PROF-038)
+    if mode != "test" and BASE_URL_SERVES_ONLY_TEST_MODE:
+        return problem("forbidden")                                                         # a sandbox refuses live (FCP-PROF-039)
     # nothing above touches the idempotency store: step-1 problems are never stored (FCP-REL-027)
 
     # 2. Idempotency, for every action that is not read-only

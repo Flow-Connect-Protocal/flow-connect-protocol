@@ -47,7 +47,8 @@
         }
       ],
       "examples": [
-        { "input": {}, "outcome": "connected", "output": { "partner_name": "Huduma kwa Wateja kwa Simu" } }
+        { "context": { "locale": "sw-TZ" }, "input": {}, "outcome": "connected", "output": { "partner_name": "Huduma kwa Wateja kwa Simu" } },
+        { "context": { "locale": "en-TZ" }, "input": {}, "outcome": "connected", "output": { "partner_name": "Customer Service by Phone" } }
       ]
     },
     {

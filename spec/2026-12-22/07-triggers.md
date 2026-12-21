@@ -45,6 +45,8 @@ This chapter belongs to the `triggers` level.
 }
 ```
 
+A trigger's `revision` follows the same rules as an action's ([11.2](11-versioning-and-extensions.md#112-revisions)): a breaking change to the payload, including a new value in one of its enums, needs a new revision. List every value a member can take in the first revision, or declare a separate trigger for each kind of event.
+
 - **[FCP-TRG-001]** _(system · triggers)_ A system that declares triggers MUST list `triggers` in its `capabilities`, and every trigger MUST list `webhook` in `delivery`.
 - **[FCP-TRG-002]** _(system · triggers)_ `subject` and every entry of `correlation` MUST be JSON Pointers to scalar members of the payload schema.
 - **[FCP-TRG-003]** _(system · triggers)_ Every trigger example MUST validate against its payload schema.
@@ -83,7 +85,7 @@ Content-Type: application/json
 | Read | `GET {Location}` | 200, `$defs/response` |
 | Unsubscribe | `DELETE {Location}` | 204 |
 
-`revision` defaults to the trigger's latest revision. `mode: "test"` creates a test-mode subscription ([13.3](13-profiles.md#133-test_mode)).
+`revision` defaults to the trigger's latest revision. `mode: "test"` creates a test-mode subscription ([13.3](13-profiles.md#133-test_mode)); an absent `mode` always means live. A system without `test_mode` answers a test subscription with `invalid_input` ([FCP-PROF-038](13-profiles.md#133-test_mode)), and a `base_url` that serves only test mode answers a live one, or one without `mode`, with `forbidden` ([FCP-PROF-039](13-profiles.md#133-test_mode)).
 
 - **[FCP-TRG-004]** _(system · triggers)_ A system MUST accept `POST {base_url}/subscriptions` with a body that validates against `subscription.schema.json#/$defs/request`, and answer 201 with a `Location` header on the origin of `base_url` and a body that validates against `subscription.schema.json#/$defs/response`.
 - **[FCP-TRG-005]** _(system · triggers)_ A system MUST validate a subscription's `filter` against the trigger's filter schema and check its `url` with the egress controls of [9.3](09-security.md#93-egress-controls), answering `invalid_input` when either check fails.

@@ -35,7 +35,7 @@ traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
 | `Content-Type` | yes | `application/json`. |
 | `Idempotency-Key` | yes | Per-visit key ([10.2](10-reliability.md#102-idempotency)). |
 | Credentials | yes, unless auth type `none` in test mode | Per the connection's auth method ([9.4](09-security.md#94-authentication)). |
-| `traceparent`, `tracestate` | `traceparent` yes | W3C Trace Context ([10.7](10-reliability.md#107-observability)). |
+| `traceparent`, `tracestate` | `traceparent` yes | W3C Trace Context ([10.8](10-reliability.md#108-observability)). |
 | `Accept-Language` | no | The run's locale, for text inside outputs. |
 
 | Body member | Required | Meaning |
@@ -55,7 +55,7 @@ traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
 
 A system processes a call in this order:
 
-1. Check `FCP-Version` (`unsupported_version`), credentials (`unauthorized`, `forbidden`), the action id (`unknown_action`) and the revision (`unknown_revision`).
+1. Check `FCP-Version` (`unsupported_version`), credentials (`unauthorized`, `forbidden`), `context.mode` (`invalid_input` for `test` at a system without `test_mode`, `forbidden` for live at a test-only `base_url`, [13.3](13-profiles.md#133-test_mode)), the action id (`unknown_action`) and the revision (`unknown_revision`).
 2. Check `Idempotency-Key` and replay a stored response if there is one. Only final responses are stored; the problems of step 1 never are ([10.2](10-reliability.md#102-idempotency)).
 3. Validate `input` against the revision's input schema (`invalid_input`).
 4. Do the work, within `context.deadline_ms` where possible.
@@ -88,7 +88,7 @@ The core context is the same for every action and every host. It carries no chan
 | `locale` | BCP 47 tag | The run's language and region. |
 | `timezone` | IANA name | The run's time zone. |
 | `deadline_ms` | integer | Milliseconds left, when the request is sent, before the host stops waiting. |
-| `mode` | `live` or `test` | `test` only for systems with the `test_mode` profile ([13.3](13-profiles.md#133-test_mode)). |
+| `mode` | `live` or `test` | `test` only for systems with the `test_mode` profile ([13.3](13-profiles.md#133-test_mode)); a system without it refuses `test` rather than run the call live. |
 
 Anything more is requested by the action, with a reason, in its `context` list. Profiles define the requestable fields; the conversational profile defines `channel`, `contact.ref`, `contact.phone` and `contact.name` ([13.1](13-profiles.md#131-conversational)). `contact.ref` is part of every `contact` object the host sends: an action that requests `contact.phone` or `contact.name` receives `contact.ref` with it ([FCP-PROF-004](13-profiles.md#131-conversational)), and that is not an extra field.
 

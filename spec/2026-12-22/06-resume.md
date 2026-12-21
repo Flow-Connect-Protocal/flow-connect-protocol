@@ -84,7 +84,7 @@ A host checks a final poll answer as it checks a pushed one (6.4). A 410 means t
 - **[FCP-RES-011]** _(system · async)_ Once an operation has a final outcome, every later poll answer and push for it MUST carry the same outcome and output.
 - **[FCP-RES-012]** _(system · async)_ A system SHOULD keep answering `GET {status_url}` with the final envelope until at least 24 hours after `expires_at`.
 - **[FCP-RES-013]** _(system · async)_ For an operation that is unknown, cancelled, or expired without a final outcome, `GET {status_url}` MUST answer 410 with the problem `gone`.
-- **[FCP-RES-014]** _(host · async)_ A host MUST support polling `status_url` and MUST NOT poll before `poll_after_s`, or the latest `Retry-After`, has elapsed.
+- **[FCP-RES-014]** _(host · async)_ A host MUST support polling `status_url` and, except for the polls at the wait's expiry (section 6.7) and after a cancel answered 410 (FCP-RES-036), MUST NOT poll before `poll_after_s`, or the latest `Retry-After`, has elapsed.
 - **[FCP-RES-033]** _(host · async)_ When `GET {status_url}` answers 410 `gone` before the wait has reached its expiry, a host MUST end the wait on the `error` exit with the problem type `gone`.
 
 ## 6.4 Push
@@ -118,7 +118,7 @@ How the host answers, checking in the order of the table and stopping at the fir
 | Order | Situation | Reply | Effect on the run |
 |---|---|---|---|
 | 1 | Missing or invalid signature, or timestamp more than 5 minutes off | 401 `unauthorized` | none |
-| 2 | Token unknown, cancelled, expired before any result was accepted, or already used by a different result | 410 `gone` | none |
+| 2 | Token unknown, cancelled, expired (6.7) before any result was accepted, or already used by a different result | 410 `gone` | none |
 | 3 | A repeat of the result already accepted (by push or poll) | 200 | none |
 | 4 | Body fails `resume-request.schema.json#/$defs/final` | 400 `invalid_input` | the wait ends on the `error` exit with `invalid_response` |
 | 5 | Outcome not in the pending outcome's `resolves_to` | 400 `invalid_input` | the wait ends on the `error` exit with `undeclared_outcome` |
@@ -152,15 +152,34 @@ The host answers 200 with `{ "expires_at": "2027-05-05T12:00:00Z" }` (`resume-re
 
 ## 6.6 Cancel
 
-When a run stops waiting (the person hung up, an author ended the run), the host cancels the operation with `DELETE {status_url}`.
+When a run stops waiting (the person hung up, an author ended the run, the wait reached its expiry), the host cancels the operation with `DELETE {status_url}`. A cancel never undoes a result: once an operation has a final outcome, that outcome stands.
+
+| Answer | Meaning | What the host does |
+|---|---|---|
+| 204 | The system cancelled the operation and will deliver no resume. | Ends the wait as planned: at the expiry, the `timeout` exit (6.7). |
+| 405 | The system does not support cancellation. | The same. A later push for the wait is answered 410 (6.4). |
+| 410 `gone` | The operation already has a final result, which the system keeps. | Polls `status_url` at once. If the run is still at the step, it follows the final outcome's exit instead of `timeout`; if the run has already left the step, it records the result in its audit log. |
+
+A run that has already left the step does not go back to it. A later push for that wait is answered 410 (row 2 of the table in 6.4), which tells the system that its result was not used ([FCP-RES-019](#64-push)).
 
 - **[FCP-RES-024]** _(host · async)_ A host SHOULD send `DELETE {status_url}` when a run stops waiting for an operation before it has a final result.
-- **[FCP-RES-025]** _(system · async)_ A system MAY support cancellation, answering `DELETE {status_url}` with 204.
-- **[FCP-RES-026]** _(system · async)_ A system that does not support cancellation MUST answer `DELETE {status_url}` with 405, and after a cancellation it accepted MUST NOT deliver a resume for that operation.
+- **[FCP-RES-025]** _(system · async)_ A system MAY support cancellation of a pending operation, answering `DELETE {status_url}` with 204.
+- **[FCP-RES-026]** _(system · async)_ A system that does not support cancellation MUST answer `DELETE {status_url}` for a pending operation with 405, and after a cancellation it accepted MUST NOT deliver a resume for that operation.
+- **[FCP-RES-035]** _(system · async)_ After an operation has reached a final result, a system MUST answer `DELETE {status_url}` with 410 and the problem `gone`, MUST NOT undo or change that result, and MUST keep answering `GET {status_url}` with the same final envelope at least until the operation's `expires_at`.
+- **[FCP-RES-036]** _(host · async)_ When `DELETE {status_url}` answers 410, a host MUST poll `status_url` at once, without waiting for `Retry-After`; when the poll returns a final result and the run is still at the step, the host MUST check it as FCP-RES-032 requires and follow its outcome's exit instead of `timeout`, and when the run has already left the step it MUST record the result in its audit log without changing the run.
+
+FCP-RES-012 recommends keeping the final envelope for 24 hours after `expires_at`, which also serves a cancel sent at the wait's expiry.
 
 ## 6.7 Expiry and timeout
 
-The wait's expiry is the earlier of `resume.expires_at` and `operation.expires_at`, moved later by any heartbeat the host granted.
+The wait's expiry is the earlier of `resume.expires_at` and `operation.expires_at`, moved later by any heartbeat the host granted. When it arrives, the host ends the wait in this order:
+
+1. It polls `status_url` once more (FCP-RES-029). A final result is checked (FCP-RES-032) and decides the exit; a 410 `gone` leads to the `timeout` exit (6.3).
+2. If the operation is still pending, or the poll got no usable answer, it sends `DELETE {status_url}` (FCP-RES-024).
+3. On 204 or 405, or no usable answer, it takes the `timeout` exit.
+4. On 410, the operation reached a final result after the last poll. The host polls once more and follows the final outcome's exit ([FCP-RES-036](#66-cancel)); if that poll returns no final result, it takes the `timeout` exit.
+
+The wait ends when this sequence ends. Until then a valid push for the wait is still the first final result (row 7 of the table in 6.4), and it ends the sequence.
 
 - **[FCP-RES-027]** _(host · async)_ A host MUST store waits and their timers durably, so that a restart neither loses a wait nor skips its expiry.
 - **[FCP-RES-028]** _(host · async)_ A host MUST take the `timeout` exit when a wait reaches its expiry without a final result.

@@ -8,9 +8,9 @@ Regenerate from a clone of the repository (change `core` and `host` as needed):
 node -e 'const r=require("./spec/2026-12-22/requirements.json").requirements;for(const x of r)if(x.level==="core"&&x.keyword==="MUST"&&x.applies_to!=="system")console.log(x.id,x.text)'
 ```
 
-Core IDs at a glance: FCP-DISC-001, 002, 003, 004, 005, 007, 008, 009, 013, 020, 021, 024, 026, 027, 028, 030 · FCP-CALL-001, 002, 003, 004, 011, 012, 013, 014, 015, 018 · FCP-OUT-006, 007, 008, 011, 012, 013, 014, 015 · FCP-ERR-006, 008 · FCP-SEC-001, 002, 003, 004, 005, 008, 009, 010, 012, 013, 016, 025, 027, 028, 030, 031, 032 · FCP-REL-001, 002, 003, 004, 011, 012, 013, 015, 016, 017, 018, 020, 024 · FCP-VER-001, 003, 010, 011, 012, 013, 014, 015, 016, 020 · FCP-CONF-002, 004, 005, 006, 007.
+Core IDs at a glance: FCP-DISC-001, 002, 003, 004, 005, 007, 008, 009, 013, 020, 021, 024, 026, 027, 028, 030, 031 · FCP-CALL-001, 002, 003, 004, 011, 012, 013, 014, 015, 018 · FCP-OUT-006, 007, 008, 011, 012, 013, 014, 015 · FCP-ERR-006, 008 · FCP-SEC-001, 002, 003, 004, 005, 008, 009, 010, 012, 013, 016, 025, 027, 028, 030, 031, 032 · FCP-REL-001, 002, 003, 004, 011, 012, 013, 015, 016, 017, 018, 020, 024 · FCP-VER-001, 003, 010, 011, 012, 013, 014, 015, 016, 020 · FCP-CONF-002, 004, 005, 006, 007.
 
-## Level `core`: host MUST (81)
+## Level `core`: host MUST (82)
 
 
 ### Data model (chapter 2)
@@ -24,6 +24,7 @@ Core IDs at a glance: FCP-DISC-001, 002, 003, 004, 005, 007, 008, 009, 013, 020,
 - [ ] **FCP-DISC-008** For an input member marked `x-fcp-static: true`, a host MUST require a literal value at design time and MUST refuse a templated or runtime value.
 - [ ] **FCP-DISC-009** A host MUST mask every value marked `x-fcp-sensitive` in logs, traces, run inspectors and audit records: `redact` hides the whole value and `last4` keeps only its last four characters.
 - [ ] **FCP-DISC-013** A host MUST create a connection once per tenant and system account and reuse it for every step that uses that system, and MUST NOT store URLs or credentials in individual steps.
+- [ ] **FCP-DISC-031** A host MUST NOT move a flow's steps or subscriptions from one connection to another unless both manifests carry the same `system.id` and the other manifest serves every action and trigger the flow uses at the revision the flow pins; when they do, it MAY move them.
 
 ### Discover (chapter 3)
 
@@ -118,7 +119,7 @@ Core IDs at a glance: FCP-DISC-001, 002, 003, 004, 005, 007, 008, 009, 013, 020,
 - [ ] **FCP-CONF-006** A host that does not implement `options` MUST let authors enter values for fields marked `x-fcp-options` by hand, validated against the field's schema.
 - [ ] **FCP-CONF-007** A host MUST NOT create a connection to a system whose manifest sets `http_signatures.required` to `true` unless the host implements the `http_signatures` profile.
 
-## Level `async`: host MUST (16)
+## Level `async`: host MUST (17)
 
 
 ### Resume (chapter 6)
@@ -126,13 +127,14 @@ Core IDs at a glance: FCP-DISC-001, 002, 003, 004, 005, 007, 008, 009, 013, 020,
 - [ ] **FCP-RES-005** A host MUST include `resume` in every call to an action that declares a pending outcome.
 - [ ] **FCP-RES-006** A host MUST mint a new resume token for every wait, with at least 128 bits of entropy, bound to the tenant, connection, run, step and visit, valid for one final result only, expiring with the wait, and never accepted as a credential for anything else.
 - [ ] **FCP-RES-007** `resume.url` MUST be an https endpoint of the host dedicated to the connection.
-- [ ] **FCP-RES-014** A host MUST support polling `status_url` and MUST NOT poll before `poll_after_s`, or the latest `Retry-After`, has elapsed.
+- [ ] **FCP-RES-014** A host MUST support polling `status_url` and, except for the polls at the wait's expiry (section 6.7) and after a cancel answered 410 (FCP-RES-036), MUST NOT poll before `poll_after_s`, or the latest `Retry-After`, has elapsed.
 - [ ] **FCP-RES-033** When `GET {status_url}` answers 410 `gone` before the wait has reached its expiry, a host MUST end the wait on the `error` exit with the problem type `gone`.
 - [ ] **FCP-RES-020** A host MUST accept resume POSTs at `resume.url` and answer them as the table of section 6.4 specifies.
 - [ ] **FCP-RES-021** The first final result a host accepts for a wait, by poll or by push, MUST decide the exit; later results MUST NOT change the run.
 - [ ] **FCP-RES-032** A host MUST check every final result it receives for a wait, by poll or by push, in this order: the envelope validates against its schema (`operation-status.schema.json#/$defs/final` for a poll, `resume-request.schema.json#/$defs/final` for a push), the outcome is in the pending outcome's `resolves_to`, and the output validates against that outcome's schema; when a check fails it MUST end the wait on the `error` exit with `undeclared_outcome` for the second check and `invalid_response` for the others, and MUST answer such a push with 400 `invalid_input`.
 - [ ] **FCP-RES-023** A host MUST answer a valid heartbeat with 200 and the expiry it granted, which MUST NOT exceed the host's maximum wait.
 - [ ] **FCP-RES-034** A host MUST answer a heartbeat whose signature or timestamp fails verification with 401 `unauthorized`, and one whose token is unknown, expired, cancelled or already used for a final result with 410 `gone`, checking the signature first and changing nothing in either case.
+- [ ] **FCP-RES-036** When `DELETE {status_url}` answers 410, a host MUST poll `status_url` at once, without waiting for `Retry-After`; when the poll returns a final result and the run is still at the step, the host MUST check it as FCP-RES-032 requires and follow its outcome's exit instead of `timeout`, and when the run has already left the step it MUST record the result in its audit log without changing the run.
 - [ ] **FCP-RES-027** A host MUST store waits and their timers durably, so that a restart neither loses a wait nor skips its expiry.
 - [ ] **FCP-RES-028** A host MUST take the `timeout` exit when a wait reaches its expiry without a final result.
 - [ ] **FCP-RES-030** A host MUST support holding a step on a pending result until a final outcome or the expiry, with the pending outcome's `resolves_to` outcomes as the step's exits.

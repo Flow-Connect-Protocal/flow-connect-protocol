@@ -17,6 +17,8 @@ This chapter defines the building blocks every other chapter uses: identifiers, 
 
 Action ids and outcome names match `^[a-z][a-z0-9_]{0,63}$`. `system.id` is a reverse-DNS name under a domain the system operator controls, and every trigger `type` starts with `system.id` followed by a dot. Both are manifest checks ([3.7](03-discover.md#37-manifest-checks)).
 
+`system.id` names the system, not a deployment of it. Two manifests can carry the same `system.id` when they describe the same system, for example its test and live deployments on different `base_url`s ([13.3](13-profiles.md#133-test_mode)). Each `base_url` is still reached through its own connection, with its own credentials and signing secret (2.11).
+
 ## 2.3 Human text and languages
 
 Text shown to people at manifest level (names, titles, descriptions, purposes) is a **language map**: an object whose keys are BCP 47 tags and whose values are the text in that language.
@@ -111,7 +113,7 @@ FCP adds a few annotation keywords to JSON Schema. They do not change validation
 | `connection_test` | yes | action id | A read-only action with no required input, used to test a connection. |
 | `actions` | yes | array | Full action declarations, or summaries with `href` ([3.3](03-discover.md#33-size-and-the-action-index)). |
 | `triggers` | no | array | Trigger declarations ([chapter 7](07-triggers.md)). |
-| `http_signatures` | no | object | Settings of the `http_signatures` profile ([13.5](13-profiles.md#135-http_signatures)). |
+| `http_signatures` | no | object | Settings of the `http_signatures` profile ([13.5](13-profiles.md#135-http_signatures-provisional)). |
 | `extensions` | no | array | Extensions in use ([11.4](11-versioning-and-extensions.md#114-extensions)). |
 | `ext` | no | object | Extension data. |
 
@@ -126,7 +128,7 @@ FCP adds a few annotation keywords to JSON Schema. They do not change validation
 | `latency` | yes | string | Latency class (2.10). |
 | `input` | yes | schema | Input subset (2.4). |
 | `outcomes` | yes | array | Declared outcomes ([chapter 5](05-outcomes-and-errors.md)). |
-| `examples` | yes | array | `{ title?, input, outcome, item?, output }`; used for offline simulation. |
+| `examples` | yes | array | `{ title?, input, outcome, item?, output, context? }`; used for offline simulation. `context.locale` names the locale the example shows ([3.4](03-discover.md#34-connection-test-and-examples)). |
 | `context` | no | array | Requested context fields: `{ field, required?, purpose }` ([4.3](04-call.md#43-context)). |
 | `deprecated`, `sunset`, `replaced_by` | no | bool, date, `{ id, revision? }` | Lifecycle ([11.2](11-versioning-and-extensions.md#112-revisions)). |
 | `ext` | no | object | Extension data. |
@@ -150,6 +152,8 @@ Extension effects are reverse-DNS names.
 
 Every action declares its effects truthfully; one that changes nothing outside the call declares exactly `["reads"]` ([FCP-SEC-029](09-security.md#99-metadata-is-advisory)).
 
+**Drafts.** A short-lived draft that a later call consumes, such as a quote, a cart or a hold on a seat, is `writes`, not `reads`, because the later call observes it ([FCP-SEC-029](09-security.md#99-metadata-is-advisory)). `writes` alone is no reason for a host to ask the person a flow talks with for confirmation; `money`, `irreversible` and `notifies_person` are the effects that carry that weight ([FCP-MCP-012](14-mcp-binding.md#144-effects-and-annotations)), and at publish time only `money`, `irreversible` and unrecognised effects need the author's confirmation ([FCP-SEC-028](09-security.md#99-metadata-is-advisory)).
+
 ## 2.10 Latency classes
 
 The latency class says how long it takes, from the moment the system receives a call, until the **final outcome** is known: the HTTP 200 answer for an action that answers at once, or the final outcome of the operation for an action that answers with a pending outcome ([chapter 6](06-resume.md)).
@@ -170,3 +174,7 @@ How quickly the system sends its synchronous answer is a separate limit. Every a
 A connection is the host's own record; it never travels on the wire. It holds the manifest URL, the chosen auth method and credentials, the signing secret or secrets ([9.7](09-security.md#97-signing-system-to-host-messages)), the cached manifest with its `ETag`, per-connection limits such as maximum concurrency, and any subscriptions. Steps refer to the connection; they never carry their own URL or credentials.
 
 - **[FCP-DISC-013]** _(host · core)_ A host MUST create a connection once per tenant and system account and reuse it for every step that uses that system, and MUST NOT store URLs or credentials in individual steps.
+
+A host reaches the test and live deployments of one system through two connections whose manifests share a `system.id` (2.2). A host may let an author move a flow from one to the other, for example from test to live once the flow works, but only when the flow will meet the same declarations on the other side.
+
+- **[FCP-DISC-031]** _(host · core)_ A host MUST NOT move a flow's steps or subscriptions from one connection to another unless both manifests carry the same `system.id` and the other manifest serves every action and trigger the flow uses at the revision the flow pins; when they do, it MAY move them.

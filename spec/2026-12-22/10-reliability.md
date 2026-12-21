@@ -86,6 +86,7 @@ Hosts embed results in conversations and run state; the market's smallest common
 | Destination refused by egress controls | `error` (`destination_blocked`) |
 | Resume for an expired, cancelled or used wait | 410 to the sender, plus an audit record |
 | Poll answered 410 before the wait expires | `error` (`gone`) ([6.3](06-resume.md#63-polling)) |
+| Cancel answered 410 | the operation already has a final result: poll at once and follow it, or only audit it if the run has left the step ([6.6](06-resume.md#66-cancel)) |
 | Final result by poll or push that fails its checks | `error` (`undeclared_outcome` or `invalid_response`); a push is answered 400 ([6.4](06-resume.md#64-push)) |
 | Duplicate resume or event | 200, no change |
 | Bad signature or stale timestamp | 401, no change |

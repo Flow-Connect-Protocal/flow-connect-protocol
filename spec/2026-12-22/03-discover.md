@@ -59,6 +59,8 @@ A manifest stays small enough to fetch on every revalidation. A system with a la
 
 `connection_test` names a current read-only action whose input has no required members. Every action includes at least one example, and the `input` and `output` of every example validate against the action's input schema and the named outcome's output schema. Both are manifest checks ([3.7](#37-manifest-checks)). Hosts use the examples to simulate steps offline.
 
+An example may carry a `context` object whose `locale` (a BCP 47 tag) names the run locale the example shows. A system whose outputs hold text in the language of `context.locale`, such as the titles of `choices` ([FCP-PROF-009](13-profiles.md#131-conversational)), can then give one example per language, and a host that simulates a step for a run can pick the example whose locale matches the run's, the way it picks text from a language map ([FCP-DISC-002](02-data-model.md#23-human-text-and-languages)).
+
 - **[FCP-DISC-025]** _(system · core)_ A system SHOULD include at least one example for every outcome of every action.
 
 ## 3.5 Validation and connection creation by the host
@@ -70,6 +72,8 @@ A host creates a connection once, when a user adds the system:
 3. Show the user the system's name, `base_url` host, auth methods, capabilities and the effects of its actions.
 4. Collect credentials for one auth method and the signing secret, and store them in the vault.
 5. Call `connection_test` and show the outcome.
+
+When the user already has a connection whose manifest carries the same `system.id`, the new connection reaches another deployment of the same system, typically its test or live side (2.2). It is still a separate connection, with its own credentials and signing secret.
 
 - **[FCP-DISC-026]** _(host · core)_ A host MUST validate every fetched manifest and detail document against its schema and the manifest checks of section 3.7, and MUST reject an invalid document as a whole.
 - **[FCP-DISC-027]** _(host · core)_ When creating a connection, a host MUST call the `connection_test` action with the new credentials and show its result to the user before saving the connection.

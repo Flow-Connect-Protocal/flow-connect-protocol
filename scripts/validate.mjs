@@ -307,6 +307,17 @@ function checkAction(where, action, manifest) {
   for (const [i, ex] of action.examples.entries()) {
     const ew = `${where}/examples/${i}`;
     checkI18n(`${ew}/title`, ex.title, langs);
+    // context.locale (3.4): a BCP 47 tag (schema). Warn when it matches no listed
+    // language, exactly or by its primary subtag, since a host would then fall
+    // back to the default language (FCP-DISC-002).
+    const locale = ex.context && ex.context.locale;
+    if (typeof locale === "string") {
+      const lower = langs.map((l) => l.toLowerCase());
+      const tag = locale.toLowerCase();
+      if (!lower.includes(tag) && !lower.includes(tag.split("-")[0])) {
+        warn(ew, `context.locale ${locale} matches no entry of languages, exactly or by its primary subtag`);
+      } else ok();
+    }
     const o = byName[ex.outcome];
     if (!o) {
       fail(ew, `outcome ${ex.outcome} is not declared`);
@@ -622,6 +633,12 @@ function checkExchange(file) {
       if (req.method !== "DELETE") fail(where, "cancel must be DELETE");
       if (originOf(req.url) !== originOf(m.base_url)) fail(where, "status_url must share the origin of base_url");
       if (![204, 405].includes(res.status) && !isProblem) fail(where, "cancel answers 204 (or 405 when unsupported)");
+      // 405 is not a problem type (FCP-RES-026); other error answers are problems, and a
+      // 410 is gone: the operation already has a final result (FCP-RES-035).
+      if (isProblem && res.status !== 405) {
+        const name = checkProblemResponse(`${where} response`, res);
+        if (res.status === 410 && name !== "gone") fail(where, "a 410 answer to a cancel is the problem gone (FCP-RES-035)");
+      }
       break;
     }
     case "resume":

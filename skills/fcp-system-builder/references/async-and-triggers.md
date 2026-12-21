@@ -114,7 +114,8 @@ To check your signer, sign the body of `examples/messages/resume-token-issued.js
 ## Heartbeat and cancel
 
 - **Heartbeat** (optional, FCP-RES-022): POST to `resume.url`, signed like a resume, body `{ "token", "operation_id", "extend_until" }` (`resume-request.schema.json#/$defs/heartbeat`). The host answers 200 `{ "expires_at" }` with what it granted, capped at its own maximum wait (FCP-RES-023). Use the granted value, not the one you asked for. It answers 401 for a bad signature or timestamp, and 410 `gone` when the token is unknown, expired, cancelled or already used (FCP-RES-034): a 410 means the host no longer waits, so treat a final result you reach later as unused (FCP-RES-019).
-- **Cancel**: hosts send `DELETE {status_url}` when a run stops waiting (FCP-RES-024). Answer 204 if you support cancellation (FCP-RES-025), else 405; after a cancellation you accepted, never deliver a resume for that operation (FCP-RES-026), and answer polls with 410 `gone` (FCP-RES-013).
+- **Cancel**: hosts send `DELETE {status_url}` when a run stops waiting, including at the wait's expiry (FCP-RES-024, §6.7). While the operation is pending, answer 204 if you support cancellation (FCP-RES-025), else 405; after a cancellation you accepted, never deliver a resume for that operation (FCP-RES-026), and answer polls with 410 `gone` (FCP-RES-013).
+- **Cancel after the final result**: answer 410 `gone`, keep the result exactly as it is (a cancel never undoes it), and keep answering `GET {status_url}` with the same final envelope at least until `expires_at`, ideally 24 hours longer (FCP-RES-035, FCP-RES-012). The host polls at once and follows the final outcome if its run is still at the step, or records it if the run has moved on (FCP-RES-036); in the second case a later push from you is answered 410, so treat that result as unused (FCP-RES-019). `examples/messages/status-cancel-after-final.json` shows the exchange.
 
 ## Egress controls for host URLs
 
@@ -147,7 +148,7 @@ Designing payloads:
 - **Correlation keys** are how a host wakes the right run: a run stores the value from an earlier step's output (a `control_number`, `tracking_number`, `appointment_id`) and waits for an event whose payload has the same value at that pointer (FCP-TRG-027). Pick members that an action output also returns, and that identify one thing. A value shared by many waiting runs (an area code, a branch id) forces hosts to refuse such flows or wake only the earliest run (FCP-TRG-028).
 - Send the full current state of the subject, not a delta (FCP-TRG-016); hosts may receive events out of order (FCP-TRG-029).
 - Keep payloads thin: identifiers, states, the values flows branch on; mark personal data `x-fcp-sensitive` (FCP-TRG-017). Money, phone and date formats as for outputs (FCP-DISC-011).
-- Payload changes follow the Output rules of §11.2; changing `subject` or `correlation` or narrowing `filter` needs a new revision.
+- Payload changes follow the Output rules of §11.2; changing `subject` or `correlation` or narrowing `filter` needs a new revision. A new value in a payload enum is breaking too, exactly as for an output: list every value up front, or declare one trigger per kind of event.
 
 ## Subscriptions
 
@@ -162,7 +163,8 @@ Designing payloads:
 - Validate `filter` against the trigger's filter schema and check `url` with the egress controls; answer `invalid_input` when either fails (FCP-TRG-005, FCP-SEC-007).
 - You may grant a shorter lifetime than `ttl_s` asks (FCP-TRG-007).
 - After expiry or deletion: deliver nothing more, and answer renew with `gone` (FCP-TRG-009).
-- `mode: "test"` creates a test subscription (`test_mode` profile): its events carry `fcpmode: "test"`; never send test events to a live subscription (FCP-PROF-024).
+- `mode: "test"` creates a test subscription (`test_mode` profile): its events carry `fcpmode: "test"`; never send test events to a live subscription (FCP-PROF-024). An absent `mode` always means live.
+- Without `test_mode`, answer `invalid_input` to a subscription whose `mode` is `"test"`, and never create it as a live one (FCP-PROF-038). At a `base_url` that serves only test mode, answer `forbidden` to a subscription whose `mode` is absent or `"live"`, never treating it as test (FCP-PROF-039): a host that sent no `mode` would hold what it thinks is a live subscription and silently drop every test event (FCP-PROF-025).
 
 ## Delivering events
 

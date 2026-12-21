@@ -2,38 +2,38 @@
   "protocol_version": "2026-12-22",
   "status": "preview",
   "note": "Generated from the requirement lines in spec/2026-12-22/*.md by npm run requirements. Do not edit by hand.",
-  "count": 295,
+  "count": 302,
   "summary": {
     "by_chapter": {
-      "02-data-model": 13,
+      "02-data-model": 14,
       "03-discover": 17,
       "04-call": 18,
-      "05-outcomes-and-errors": 23,
-      "06-resume": 34,
+      "05-outcomes-and-errors": 24,
+      "06-resume": 36,
       "07-triggers": 34,
       "08-options": 11,
       "09-security": 35,
       "10-reliability": 28,
       "11-versioning-and-extensions": 20,
       "12-conformance": 9,
-      "13-profiles": 36,
+      "13-profiles": 39,
       "14-mcp-binding": 17
     },
     "by_level": {
-      "core": 148,
-      "async": 44,
+      "core": 151,
+      "async": 46,
       "triggers": 38,
       "options": 11,
       "realtime": 6,
       "conversational": 12,
-      "test_mode": 9,
+      "test_mode": 11,
       "worker_pull": 6,
       "http_signatures": 4,
       "mcp_binding": 17
     },
     "by_keyword": {
-      "MUST": 244,
-      "SHOULD": 40,
+      "MUST": 250,
+      "SHOULD": 41,
       "MAY": 11
     }
   },
@@ -141,6 +141,14 @@
       "applies_to": "host",
       "keyword": "MUST",
       "text": "A host MUST create a connection once per tenant and system account and reuse it for every step that uses that system, and MUST NOT store URLs or credentials in individual steps."
+    },
+    {
+      "id": "FCP-DISC-031",
+      "chapter": "02-data-model",
+      "level": "core",
+      "applies_to": "host",
+      "keyword": "MUST",
+      "text": "A host MUST NOT move a flow's steps or subscriptions from one connection to another unless both manifests carry the same `system.id` and the other manifest serves every action and trigger the flow uses at the revision the flow pins; when they do, it MAY move them."
     },
     {
       "id": "FCP-DISC-014",
@@ -479,6 +487,14 @@
       "text": "A host MUST NOT allow a flow version to be published while the exit of a non-optional effective outcome is unwired."
     },
     {
+      "id": "FCP-OUT-016",
+      "chapter": "05-outcomes-and-errors",
+      "level": "core",
+      "applies_to": "host",
+      "keyword": "SHOULD",
+      "text": "A host SHOULD let an author connect the exits of several outcomes of one step to the same next step."
+    },
+    {
       "id": "FCP-OUT-008",
       "chapter": "05-outcomes-and-errors",
       "level": "core",
@@ -716,7 +732,7 @@
       "level": "async",
       "applies_to": "host",
       "keyword": "MUST",
-      "text": "A host MUST support polling `status_url` and MUST NOT poll before `poll_after_s`, or the latest `Retry-After`, has elapsed."
+      "text": "A host MUST support polling `status_url` and, except for the polls at the wait's expiry (section 6.7) and after a cancel answered 410 (FCP-RES-036), MUST NOT poll before `poll_after_s`, or the latest `Retry-After`, has elapsed."
     },
     {
       "id": "FCP-RES-033",
@@ -828,7 +844,7 @@
       "level": "async",
       "applies_to": "system",
       "keyword": "MAY",
-      "text": "A system MAY support cancellation, answering `DELETE {status_url}` with 204."
+      "text": "A system MAY support cancellation of a pending operation, answering `DELETE {status_url}` with 204."
     },
     {
       "id": "FCP-RES-026",
@@ -836,7 +852,23 @@
       "level": "async",
       "applies_to": "system",
       "keyword": "MUST",
-      "text": "A system that does not support cancellation MUST answer `DELETE {status_url}` with 405, and after a cancellation it accepted MUST NOT deliver a resume for that operation."
+      "text": "A system that does not support cancellation MUST answer `DELETE {status_url}` for a pending operation with 405, and after a cancellation it accepted MUST NOT deliver a resume for that operation."
+    },
+    {
+      "id": "FCP-RES-035",
+      "chapter": "06-resume",
+      "level": "async",
+      "applies_to": "system",
+      "keyword": "MUST",
+      "text": "After an operation has reached a final result, a system MUST answer `DELETE {status_url}` with 410 and the problem `gone`, MUST NOT undo or change that result, and MUST keep answering `GET {status_url}` with the same final envelope at least until the operation's `expires_at`."
+    },
+    {
+      "id": "FCP-RES-036",
+      "chapter": "06-resume",
+      "level": "async",
+      "applies_to": "host",
+      "keyword": "MUST",
+      "text": "When `DELETE {status_url}` answers 410, a host MUST poll `status_url` at once, without waiting for `Retry-After`; when the poll returns a final result and the run is still at the step, the host MUST check it as FCP-RES-032 requires and follow its outcome's exit instead of `timeout`, and when the run has already left the step it MUST record the result in its audit log without changing the run."
     },
     {
       "id": "FCP-RES-027",
@@ -2181,6 +2213,30 @@
       "applies_to": "system",
       "keyword": "MUST",
       "text": "When `context.test_outcome` names an outcome that is enabled for the input and listed in the `resolves_to` of a pending outcome, a system MUST answer with that pending outcome and an operation whose `poll_after_s` is at most 10, and MUST give the operation the named final outcome within those seconds, so that the first poll after `poll_after_s`, and any resume push, carries it."
+    },
+    {
+      "id": "FCP-PROF-037",
+      "chapter": "13-profiles",
+      "level": "test_mode",
+      "applies_to": "system",
+      "keyword": "MUST",
+      "text": "A system that serves test mode and live mode from different `base_url`s MUST use the same `system.id` in both manifests and MUST keep their action ids, revisions, outcomes and triggers identical, so that only `capabilities` and `auth` differ between the two manifests, besides `base_url` and the URLs on its origin."
+    },
+    {
+      "id": "FCP-PROF-038",
+      "chapter": "13-profiles",
+      "level": "core",
+      "applies_to": "system",
+      "keyword": "MUST",
+      "text": "A system whose manifest does not list `test_mode` MUST answer `invalid_input` to a call or subscription request whose `mode` is `\"test\"`, and MUST NOT perform it as a live request."
+    },
+    {
+      "id": "FCP-PROF-039",
+      "chapter": "13-profiles",
+      "level": "test_mode",
+      "applies_to": "system",
+      "keyword": "MUST",
+      "text": "At a `base_url` that serves only test mode, such as a sandbox whose credentials are valid only for test mode (FCP-PROF-022), a system MUST answer `forbidden` to every call and subscription request whose `mode` is absent or `\"live\"`, and MUST NOT treat an absent `mode` as `\"test\"`."
     },
     {
       "id": "FCP-PROF-026",

@@ -259,6 +259,8 @@ This chapter defines the building blocks every other chapter uses: identifiers, 
 
 Action ids and outcome names match `^[a-z][a-z0-9_]{0,63}$`. `system.id` is a reverse-DNS name under a domain the system operator controls, and every trigger `type` starts with `system.id` followed by a dot. Both are manifest checks ([3.7](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/03-discover.md#37-manifest-checks)).
 
+`system.id` names the system, not a deployment of it. Two manifests can carry the same `system.id` when they describe the same system, for example its test and live deployments on different `base_url`s ([13.3](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md#133-test_mode)). Each `base_url` is still reached through its own connection, with its own credentials and signing secret (2.11).
+
 ## 2.3 Human text and languages
 
 Text shown to people at manifest level (names, titles, descriptions, purposes) is a **language map**: an object whose keys are BCP 47 tags and whose values are the text in that language.
@@ -353,7 +355,7 @@ FCP adds a few annotation keywords to JSON Schema. They do not change validation
 | `connection_test` | yes | action id | A read-only action with no required input, used to test a connection. |
 | `actions` | yes | array | Full action declarations, or summaries with `href` ([3.3](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/03-discover.md#33-size-and-the-action-index)). |
 | `triggers` | no | array | Trigger declarations ([chapter 7](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/07-triggers.md)). |
-| `http_signatures` | no | object | Settings of the `http_signatures` profile ([13.5](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md#135-http_signatures)). |
+| `http_signatures` | no | object | Settings of the `http_signatures` profile ([13.5](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md#135-http_signatures-provisional)). |
 | `extensions` | no | array | Extensions in use ([11.4](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/11-versioning-and-extensions.md#114-extensions)). |
 | `ext` | no | object | Extension data. |
 
@@ -368,7 +370,7 @@ FCP adds a few annotation keywords to JSON Schema. They do not change validation
 | `latency` | yes | string | Latency class (2.10). |
 | `input` | yes | schema | Input subset (2.4). |
 | `outcomes` | yes | array | Declared outcomes ([chapter 5](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/05-outcomes-and-errors.md)). |
-| `examples` | yes | array | `{ title?, input, outcome, item?, output }`; used for offline simulation. |
+| `examples` | yes | array | `{ title?, input, outcome, item?, output, context? }`; used for offline simulation. `context.locale` names the locale the example shows ([3.4](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/03-discover.md#34-connection-test-and-examples)). |
 | `context` | no | array | Requested context fields: `{ field, required?, purpose }` ([4.3](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/04-call.md#43-context)). |
 | `deprecated`, `sunset`, `replaced_by` | no | bool, date, `{ id, revision? }` | Lifecycle ([11.2](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/11-versioning-and-extensions.md#112-revisions)). |
 | `ext` | no | object | Extension data. |
@@ -392,6 +394,8 @@ Extension effects are reverse-DNS names.
 
 Every action declares its effects truthfully; one that changes nothing outside the call declares exactly `["reads"]` ([FCP-SEC-029](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md#99-metadata-is-advisory)).
 
+**Drafts.** A short-lived draft that a later call consumes, such as a quote, a cart or a hold on a seat, is `writes`, not `reads`, because the later call observes it ([FCP-SEC-029](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md#99-metadata-is-advisory)). `writes` alone is no reason for a host to ask the person a flow talks with for confirmation; `money`, `irreversible` and `notifies_person` are the effects that carry that weight ([FCP-MCP-012](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/14-mcp-binding.md#144-effects-and-annotations)), and at publish time only `money`, `irreversible` and unrecognised effects need the author's confirmation ([FCP-SEC-028](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md#99-metadata-is-advisory)).
+
 ## 2.10 Latency classes
 
 The latency class says how long it takes, from the moment the system receives a call, until the **final outcome** is known: the HTTP 200 answer for an action that answers at once, or the final outcome of the operation for an action that answers with a pending outcome ([chapter 6](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md)).
@@ -412,6 +416,10 @@ How quickly the system sends its synchronous answer is a separate limit. Every a
 A connection is the host's own record; it never travels on the wire. It holds the manifest URL, the chosen auth method and credentials, the signing secret or secrets ([9.7](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md#97-signing-system-to-host-messages)), the cached manifest with its `ETag`, per-connection limits such as maximum concurrency, and any subscriptions. Steps refer to the connection; they never carry their own URL or credentials.
 
 - **[FCP-DISC-013]** _(host · core)_ A host MUST create a connection once per tenant and system account and reuse it for every step that uses that system, and MUST NOT store URLs or credentials in individual steps.
+
+A host reaches the test and live deployments of one system through two connections whose manifests share a `system.id` (2.2). A host may let an author move a flow from one to the other, for example from test to live once the flow works, but only when the flow will meet the same declarations on the other side.
+
+- **[FCP-DISC-031]** _(host · core)_ A host MUST NOT move a flow's steps or subscriptions from one connection to another unless both manifests carry the same `system.id` and the other manifest serves every action and trigger the flow uses at the revision the flow pins; when they do, it MAY move them.
 
 ---
 
@@ -478,6 +486,8 @@ A manifest stays small enough to fetch on every revalidation. A system with a la
 
 `connection_test` names a current read-only action whose input has no required members. Every action includes at least one example, and the `input` and `output` of every example validate against the action's input schema and the named outcome's output schema. Both are manifest checks ([3.7](#37-manifest-checks)). Hosts use the examples to simulate steps offline.
 
+An example may carry a `context` object whose `locale` (a BCP 47 tag) names the run locale the example shows. A system whose outputs hold text in the language of `context.locale`, such as the titles of `choices` ([FCP-PROF-009](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md#131-conversational)), can then give one example per language, and a host that simulates a step for a run can pick the example whose locale matches the run's, the way it picks text from a language map ([FCP-DISC-002](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/02-data-model.md#23-human-text-and-languages)).
+
 - **[FCP-DISC-025]** _(system · core)_ A system SHOULD include at least one example for every outcome of every action.
 
 ## 3.5 Validation and connection creation by the host
@@ -489,6 +499,8 @@ A host creates a connection once, when a user adds the system:
 3. Show the user the system's name, `base_url` host, auth methods, capabilities and the effects of its actions.
 4. Collect credentials for one auth method and the signing secret, and store them in the vault.
 5. Call `connection_test` and show the outcome.
+
+When the user already has a connection whose manifest carries the same `system.id`, the new connection reaches another deployment of the same system, typically its test or live side (2.2). It is still a separate connection, with its own credentials and signing secret.
 
 - **[FCP-DISC-026]** _(host · core)_ A host MUST validate every fetched manifest and detail document against its schema and the manifest checks of section 3.7, and MUST reject an invalid document as a whole.
 - **[FCP-DISC-027]** _(host · core)_ When creating a connection, a host MUST call the `connection_test` action with the new credentials and show its result to the user before saving the connection.
@@ -565,7 +577,7 @@ traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
 | `Content-Type` | yes | `application/json`. |
 | `Idempotency-Key` | yes | Per-visit key ([10.2](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/10-reliability.md#102-idempotency)). |
 | Credentials | yes, unless auth type `none` in test mode | Per the connection's auth method ([9.4](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md#94-authentication)). |
-| `traceparent`, `tracestate` | `traceparent` yes | W3C Trace Context ([10.7](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/10-reliability.md#107-observability)). |
+| `traceparent`, `tracestate` | `traceparent` yes | W3C Trace Context ([10.8](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/10-reliability.md#108-observability)). |
 | `Accept-Language` | no | The run's locale, for text inside outputs. |
 
 | Body member | Required | Meaning |
@@ -585,7 +597,7 @@ traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
 
 A system processes a call in this order:
 
-1. Check `FCP-Version` (`unsupported_version`), credentials (`unauthorized`, `forbidden`), the action id (`unknown_action`) and the revision (`unknown_revision`).
+1. Check `FCP-Version` (`unsupported_version`), credentials (`unauthorized`, `forbidden`), `context.mode` (`invalid_input` for `test` at a system without `test_mode`, `forbidden` for live at a test-only `base_url`, [13.3](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md#133-test_mode)), the action id (`unknown_action`) and the revision (`unknown_revision`).
 2. Check `Idempotency-Key` and replay a stored response if there is one. Only final responses are stored; the problems of step 1 never are ([10.2](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/10-reliability.md#102-idempotency)).
 3. Validate `input` against the revision's input schema (`invalid_input`).
 4. Do the work, within `context.deadline_ms` where possible.
@@ -618,7 +630,7 @@ The core context is the same for every action and every host. It carries no chan
 | `locale` | BCP 47 tag | The run's language and region. |
 | `timezone` | IANA name | The run's time zone. |
 | `deadline_ms` | integer | Milliseconds left, when the request is sent, before the host stops waiting. |
-| `mode` | `live` or `test` | `test` only for systems with the `test_mode` profile ([13.3](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md#133-test_mode)). |
+| `mode` | `live` or `test` | `test` only for systems with the `test_mode` profile ([13.3](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md#133-test_mode)); a system without it refuses `test` rather than run the call live. |
 
 Anything more is requested by the action, with a reason, in its `context` list. Profiles define the requestable fields; the conversational profile defines `channel`, `contact.ref`, `contact.phone` and `contact.name` ([13.1](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md#131-conversational)). `contact.ref` is part of every `contact` object the host sends: an action that requests `contact.phone` or `contact.name` receives `contact.ref` with it ([FCP-PROF-004](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md#131-conversational)), and that is not an extra field.
 
@@ -693,6 +705,17 @@ Anything a flow author would want to draw as a separate path is a declared outco
 
 Every action declares at least one outcome; outcome names are unique within the action and are never `error` or `timeout`, which are reserved exits (manifest check M9, [3.7](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/03-discover.md#37-manifest-checks)).
 
+### Actions that read a state
+
+Many actions read the state of something: a bill, an order, a ride, an application. Two shapes work, and the choice depends on what flows do with the answer:
+
+- **One outcome per state** when a flow acts differently in each state: offers to cancel a ride that is still searching, shows the driver of one that is assigned. Each outcome carries the output its state needs, and states that lead to the same place share a next step ([FCP-OUT-016](#54-rendering-an-action-as-a-step)). A state that is rarely returned and that most flows need not handle can be declared `optional` (5.5): authors may leave its exit unwired, and the host routes it to its flow-level handler.
+- **One success outcome with a `status` member** when a flow only reports the state: says it, shows it or stores it. The output's `status` is an `enum` of every state, and an author who does want to branch on it uses the host's own condition or switch step on that member. The determinism rule still holds: the action's result is that the state was read, and the state is data in its output, like an amount or a date.
+
+In the Tanzanian water-utility example, `get_bill` reports `status` `current` or `overdue` in its `found` output and declares the rarely seen `account_closed` as an optional outcome.
+
+Either way, list every state in the first revision. A new outcome that is not `optional`, and a new value in an output enum that flows branch on, each need a new revision; a new `optional` outcome does not ([11.2](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/11-versioning-and-extensions.md#112-revisions)).
+
 ## 5.3 Outcome classes and reserved exits
 
 | Class | Produced by | Wire | Host behaviour | Examples |
@@ -718,6 +741,10 @@ A host turns an action into a step. The step's form comes from `input`; its exit
 
 - **[FCP-OUT-006]** _(host · core)_ A host MUST render every action as a step whose exits are its effective outcomes plus the reserved exits `error` and `timeout`.
 - **[FCP-OUT-007]** _(host · core)_ A host MUST NOT allow a flow version to be published while the exit of a non-optional effective outcome is unwired.
+
+An action that declares one outcome per state often has several exits that lead to the same place.
+
+- **[FCP-OUT-016]** _(host · core)_ A host SHOULD let an author connect the exits of several outcomes of one step to the same next step.
 
 ## 5.5 Optional outcomes
 
@@ -916,7 +943,7 @@ A host checks a final poll answer as it checks a pushed one (6.4). A 410 means t
 - **[FCP-RES-011]** _(system · async)_ Once an operation has a final outcome, every later poll answer and push for it MUST carry the same outcome and output.
 - **[FCP-RES-012]** _(system · async)_ A system SHOULD keep answering `GET {status_url}` with the final envelope until at least 24 hours after `expires_at`.
 - **[FCP-RES-013]** _(system · async)_ For an operation that is unknown, cancelled, or expired without a final outcome, `GET {status_url}` MUST answer 410 with the problem `gone`.
-- **[FCP-RES-014]** _(host · async)_ A host MUST support polling `status_url` and MUST NOT poll before `poll_after_s`, or the latest `Retry-After`, has elapsed.
+- **[FCP-RES-014]** _(host · async)_ A host MUST support polling `status_url` and, except for the polls at the wait's expiry (section 6.7) and after a cancel answered 410 (FCP-RES-036), MUST NOT poll before `poll_after_s`, or the latest `Retry-After`, has elapsed.
 - **[FCP-RES-033]** _(host · async)_ When `GET {status_url}` answers 410 `gone` before the wait has reached its expiry, a host MUST end the wait on the `error` exit with the problem type `gone`.
 
 ## 6.4 Push
@@ -950,7 +977,7 @@ How the host answers, checking in the order of the table and stopping at the fir
 | Order | Situation | Reply | Effect on the run |
 |---|---|---|---|
 | 1 | Missing or invalid signature, or timestamp more than 5 minutes off | 401 `unauthorized` | none |
-| 2 | Token unknown, cancelled, expired before any result was accepted, or already used by a different result | 410 `gone` | none |
+| 2 | Token unknown, cancelled, expired (6.7) before any result was accepted, or already used by a different result | 410 `gone` | none |
 | 3 | A repeat of the result already accepted (by push or poll) | 200 | none |
 | 4 | Body fails `resume-request.schema.json#/$defs/final` | 400 `invalid_input` | the wait ends on the `error` exit with `invalid_response` |
 | 5 | Outcome not in the pending outcome's `resolves_to` | 400 `invalid_input` | the wait ends on the `error` exit with `undeclared_outcome` |
@@ -984,15 +1011,34 @@ The host answers 200 with `{ "expires_at": "2027-05-05T12:00:00Z" }` (`resume-re
 
 ## 6.6 Cancel
 
-When a run stops waiting (the person hung up, an author ended the run), the host cancels the operation with `DELETE {status_url}`.
+When a run stops waiting (the person hung up, an author ended the run, the wait reached its expiry), the host cancels the operation with `DELETE {status_url}`. A cancel never undoes a result: once an operation has a final outcome, that outcome stands.
+
+| Answer | Meaning | What the host does |
+|---|---|---|
+| 204 | The system cancelled the operation and will deliver no resume. | Ends the wait as planned: at the expiry, the `timeout` exit (6.7). |
+| 405 | The system does not support cancellation. | The same. A later push for the wait is answered 410 (6.4). |
+| 410 `gone` | The operation already has a final result, which the system keeps. | Polls `status_url` at once. If the run is still at the step, it follows the final outcome's exit instead of `timeout`; if the run has already left the step, it records the result in its audit log. |
+
+A run that has already left the step does not go back to it. A later push for that wait is answered 410 (row 2 of the table in 6.4), which tells the system that its result was not used ([FCP-RES-019](#64-push)).
 
 - **[FCP-RES-024]** _(host · async)_ A host SHOULD send `DELETE {status_url}` when a run stops waiting for an operation before it has a final result.
-- **[FCP-RES-025]** _(system · async)_ A system MAY support cancellation, answering `DELETE {status_url}` with 204.
-- **[FCP-RES-026]** _(system · async)_ A system that does not support cancellation MUST answer `DELETE {status_url}` with 405, and after a cancellation it accepted MUST NOT deliver a resume for that operation.
+- **[FCP-RES-025]** _(system · async)_ A system MAY support cancellation of a pending operation, answering `DELETE {status_url}` with 204.
+- **[FCP-RES-026]** _(system · async)_ A system that does not support cancellation MUST answer `DELETE {status_url}` for a pending operation with 405, and after a cancellation it accepted MUST NOT deliver a resume for that operation.
+- **[FCP-RES-035]** _(system · async)_ After an operation has reached a final result, a system MUST answer `DELETE {status_url}` with 410 and the problem `gone`, MUST NOT undo or change that result, and MUST keep answering `GET {status_url}` with the same final envelope at least until the operation's `expires_at`.
+- **[FCP-RES-036]** _(host · async)_ When `DELETE {status_url}` answers 410, a host MUST poll `status_url` at once, without waiting for `Retry-After`; when the poll returns a final result and the run is still at the step, the host MUST check it as FCP-RES-032 requires and follow its outcome's exit instead of `timeout`, and when the run has already left the step it MUST record the result in its audit log without changing the run.
+
+FCP-RES-012 recommends keeping the final envelope for 24 hours after `expires_at`, which also serves a cancel sent at the wait's expiry.
 
 ## 6.7 Expiry and timeout
 
-The wait's expiry is the earlier of `resume.expires_at` and `operation.expires_at`, moved later by any heartbeat the host granted.
+The wait's expiry is the earlier of `resume.expires_at` and `operation.expires_at`, moved later by any heartbeat the host granted. When it arrives, the host ends the wait in this order:
+
+1. It polls `status_url` once more (FCP-RES-029). A final result is checked (FCP-RES-032) and decides the exit; a 410 `gone` leads to the `timeout` exit (6.3).
+2. If the operation is still pending, or the poll got no usable answer, it sends `DELETE {status_url}` (FCP-RES-024).
+3. On 204 or 405, or no usable answer, it takes the `timeout` exit.
+4. On 410, the operation reached a final result after the last poll. The host polls once more and follows the final outcome's exit ([FCP-RES-036](#66-cancel)); if that poll returns no final result, it takes the `timeout` exit.
+
+The wait ends when this sequence ends. Until then a valid push for the wait is still the first final result (row 7 of the table in 6.4), and it ends the sequence.
 
 - **[FCP-RES-027]** _(host · async)_ A host MUST store waits and their timers durably, so that a restart neither loses a wait nor skips its expiry.
 - **[FCP-RES-028]** _(host · async)_ A host MUST take the `timeout` exit when a wait reaches its expiry without a final result.
@@ -1056,6 +1102,8 @@ This chapter belongs to the `triggers` level.
 }
 ```
 
+A trigger's `revision` follows the same rules as an action's ([11.2](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/11-versioning-and-extensions.md#112-revisions)): a breaking change to the payload, including a new value in one of its enums, needs a new revision. List every value a member can take in the first revision, or declare a separate trigger for each kind of event.
+
 - **[FCP-TRG-001]** _(system · triggers)_ A system that declares triggers MUST list `triggers` in its `capabilities`, and every trigger MUST list `webhook` in `delivery`.
 - **[FCP-TRG-002]** _(system · triggers)_ `subject` and every entry of `correlation` MUST be JSON Pointers to scalar members of the payload schema.
 - **[FCP-TRG-003]** _(system · triggers)_ Every trigger example MUST validate against its payload schema.
@@ -1094,7 +1142,7 @@ Content-Type: application/json
 | Read | `GET {Location}` | 200, `$defs/response` |
 | Unsubscribe | `DELETE {Location}` | 204 |
 
-`revision` defaults to the trigger's latest revision. `mode: "test"` creates a test-mode subscription ([13.3](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md#133-test_mode)).
+`revision` defaults to the trigger's latest revision. `mode: "test"` creates a test-mode subscription ([13.3](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md#133-test_mode)); an absent `mode` always means live. A system without `test_mode` answers a test subscription with `invalid_input` ([FCP-PROF-038](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md#133-test_mode)), and a `base_url` that serves only test mode answers a live one, or one without `mode`, with `forbidden` ([FCP-PROF-039](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md#133-test_mode)).
 
 - **[FCP-TRG-004]** _(system · triggers)_ A system MUST accept `POST {base_url}/subscriptions` with a body that validates against `subscription.schema.json#/$defs/request`, and answer 201 with a `Location` header on the origin of `base_url` and a body that validates against `subscription.schema.json#/$defs/response`.
 - **[FCP-TRG-005]** _(system · triggers)_ A system MUST validate a subscription's `filter` against the trigger's filter schema and check its `url` with the egress controls of [9.3](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md#93-egress-controls), answering `invalid_input` when either check fails.
@@ -1379,7 +1427,7 @@ webhook-timestamp: 1808936400
 webhook-signature: v1,<base64 HMAC-SHA256 over "msg_2QxW9d.1808936400.<raw body>"> v1,<signature with the next secret>
 ```
 
-The system issues the signing secret with the account's credentials (`whsec_` followed by base64 of at least 24 random bytes) and shows it once; the user enters it in the host when creating the connection. Host-to-system calls are authenticated by credentials; the `http_signatures` profile adds RFC 9421 signatures for regulated systems ([13.5](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md#135-http_signatures)).
+The system issues the signing secret with the account's credentials (`whsec_` followed by base64 of at least 24 random bytes) and shows it once; the user enters it in the host when creating the connection. Host-to-system calls are authenticated by credentials; the `http_signatures` profile adds RFC 9421 signatures for regulated systems ([13.5](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md#135-http_signatures-provisional)).
 
 The rules below apply to every signed message: resumes and heartbeats (level `async`) and event deliveries (level `triggers`). A requirement belongs to one level, so the rules are written for `async` and restated for `triggers` by FCP-SEC-018, FCP-SEC-034 and FCP-SEC-035. A system or host that implements only `triggers` meets them all the same.
 
@@ -1404,6 +1452,8 @@ The webhook-era habit of posting "the whole session" to any URL is how personal 
 ## 9.9 Metadata is advisory
 
 Effects, latency classes and manifest text are claims by the system. They help hosts and authors decide; they do not replace the host's own policy.
+
+Confirmation is for the effects that carry real weight. `writes` alone does not call for it: a quote, a cart or a hold that a later call consumes is `writes` ([2.9](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/02-data-model.md#29-effects)), and a host that asked for confirmation of every draft would teach authors and people to confirm without reading.
 
 - **[FCP-SEC-027]** _(host · core)_ A host MUST treat `effects`, latency classes and all manifest text as advisory claims, and its local policy MUST take precedence over them.
 - **[FCP-SEC-028]** _(host · core)_ A host MUST require explicit confirmation by the flow author or an administrator before publishing a flow version that uses an action whose effects include `money`, `irreversible`, or an effect value the host does not recognise.
@@ -1508,6 +1558,7 @@ Hosts embed results in conversations and run state; the market's smallest common
 | Destination refused by egress controls | `error` (`destination_blocked`) |
 | Resume for an expired, cancelled or used wait | 410 to the sender, plus an audit record |
 | Poll answered 410 before the wait expires | `error` (`gone`) ([6.3](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md#63-polling)) |
+| Cancel answered 410 | the operation already has a final result: poll at once and follow it, or only audit it if the run has left the step ([6.6](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md#66-cancel)) |
 | Final result by poll or push that fails its checks | `error` (`undeclared_outcome` or `invalid_response`); a push is answered 400 ([6.4](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md#64-push)) |
 | Duplicate resume or event | 200, no change |
 | Bad signature or stale timestamp | 401, no change |
@@ -1562,7 +1613,9 @@ Every action and every trigger has an integer `revision`. Saved flow versions an
 | Outcomes | an outcome added that is not `optional`; an outcome removed or renamed; a class changed; `resolves_to` changed; `per_item_of` or `enabled_by` changed |
 | Output | a member removed or renamed; a type changed; a required member made optional; an enum value added to a member flows branch on |
 | Behaviour | `effects` widened (for example a read-only action now writes); latency class slowed; a context field becomes `required` |
-| Triggers | the payload changes as Output does; `subject` or `correlation` changed; `filter` narrowed |
+| Triggers | the payload changes as Output does, including an enum value added to a payload member; `subject` or `correlation` changed; `filter` narrowed |
+
+An enum value added to a trigger payload is breaking exactly as it is for an action output: a flow that branches on the member has no path for the new value, so the trigger needs a new revision. Design for it up front: list every value the member can take in the first revision, or declare a separate trigger for each kind of event.
 
 A deprecated revision carries `deprecated: true` and a `sunset` date (manifest check M13, [3.7](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/03-discover.md#37-manifest-checks)). The deprecation is announced on the day the manifest first publishes the revision as deprecated with a `sunset` date. The sunset date is at least 12 months after the announcement and never moves earlier, though it may move later. The revision is served through the sunset date and answered with `unknown_revision` after it, so authors always have at least a year to upgrade.
 
@@ -1692,13 +1745,13 @@ Generated by `npm run requirements`; do not edit by hand. `SHOULD` and `MAY` req
 
 | Level | System MUST | Host MUST | SHOULD | MAY | Total |
 |---|---:|---:|---:|---:|---:|
-| `core` | 52 | 81 | 23 | 2 | 148 |
-| `async` | 19 | 16 | 6 | 3 | 44 |
+| `core` | 53 | 82 | 24 | 2 | 151 |
+| `async` | 20 | 17 | 6 | 3 | 46 |
 | `triggers` | 18 | 11 | 6 | 3 | 38 |
 | `options` | 6 | 3 | 1 | 1 | 11 |
 | `conversational` | 3 | 7 | 2 | 0 | 12 |
 | `realtime` | 2 | 3 | 1 | 0 | 6 |
-| `test_mode` | 6 | 2 | 0 | 1 | 9 |
+| `test_mode` | 8 | 2 | 0 | 1 | 11 |
 | `worker_pull` | 2 | 4 | 0 | 0 | 6 |
 | `http_signatures` | 2 | 2 | 0 | 0 | 4 |
 | `mcp_binding` | 0 | 15 | 1 | 1 | 17 |
@@ -1707,7 +1760,7 @@ Requirements that apply to both roles appear in both lists.
 
 ### Level `core`
 
-#### System MUST (52)
+#### System MUST (53)
 
 | ID | Chapter | Requirement |
 |---|---|---|
@@ -1763,8 +1816,9 @@ Requirements that apply to both roles appear in both lists.
 | FCP-VER-020 | [11-versioning-and-extensions](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/11-versioning-and-extensions.md) | Implementers other than this project MUST NOT define extension ids under `org.flowconnectprotocol`. |
 | FCP-CONF-001 | [12-conformance](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/12-conformance.md) | A system MUST list in `capabilities` every level and profile it implements, always including `core`, and MUST NOT list one it does not implement. |
 | FCP-CONF-002 | [12-conformance](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/12-conformance.md) | An implementation that claims a level or profile MUST meet every MUST requirement of the `core` level and of the claimed level or profile that applies to its role. |
+| FCP-PROF-038 | [13-profiles](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md) | A system whose manifest does not list `test_mode` MUST answer `invalid_input` to a call or subscription request whose `mode` is `"test"`, and MUST NOT perform it as a live request. |
 
-#### Host MUST (81)
+#### Host MUST (82)
 
 | ID | Chapter | Requirement |
 |---|---|---|
@@ -1777,6 +1831,7 @@ Requirements that apply to both roles appear in both lists.
 | FCP-DISC-008 | [02-data-model](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/02-data-model.md) | For an input member marked `x-fcp-static: true`, a host MUST require a literal value at design time and MUST refuse a templated or runtime value. |
 | FCP-DISC-009 | [02-data-model](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/02-data-model.md) | A host MUST mask every value marked `x-fcp-sensitive` in logs, traces, run inspectors and audit records: `redact` hides the whole value and `last4` keeps only its last four characters. |
 | FCP-DISC-013 | [02-data-model](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/02-data-model.md) | A host MUST create a connection once per tenant and system account and reuse it for every step that uses that system, and MUST NOT store URLs or credentials in individual steps. |
+| FCP-DISC-031 | [02-data-model](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/02-data-model.md) | A host MUST NOT move a flow's steps or subscriptions from one connection to another unless both manifests carry the same `system.id` and the other manifest serves every action and trigger the flow uses at the revision the flow pins; when they do, it MAY move them. |
 | FCP-DISC-020 | [03-discover](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/03-discover.md) | A host MUST send `FCP-Version` when fetching a manifest or an action detail document. |
 | FCP-DISC-021 | [03-discover](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/03-discover.md) | A host MUST revalidate a cached manifest no later than when its `max-age` expires, sending `If-None-Match` when it holds an `ETag`. |
 | FCP-DISC-024 | [03-discover](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/03-discover.md) | A host MUST fetch the detail document of a summarised action before rendering it as a step, and MUST treat it as part of the manifest for caching, validation and pinning. |
@@ -1852,7 +1907,7 @@ Requirements that apply to both roles appear in both lists.
 
 ### Level `async`
 
-#### System MUST (19)
+#### System MUST (20)
 
 | ID | Chapter | Requirement |
 |---|---|---|
@@ -1870,26 +1925,28 @@ Requirements that apply to both roles appear in both lists.
 | FCP-RES-016 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | A resume POST MUST carry `FCP-Version`, `Content-Type: application/json`, a Standard Webhooks signature, and a body that validates against `resume-request.schema.json#/$defs/final`. |
 | FCP-RES-017 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | A system MUST NOT send a resume after `resume.expires_at`, as extended by heartbeats the host granted. |
 | FCP-RES-018 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | Retries of one resume delivery MUST reuse its `webhook-id`, and a system MUST stop retrying on any 2xx, 400, 401, 403, 404 or 410 reply, and no later than 72 hours after the first attempt. |
-| FCP-RES-026 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | A system that does not support cancellation MUST answer `DELETE {status_url}` with 405, and after a cancellation it accepted MUST NOT deliver a resume for that operation. |
+| FCP-RES-026 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | A system that does not support cancellation MUST answer `DELETE {status_url}` for a pending operation with 405, and after a cancellation it accepted MUST NOT deliver a resume for that operation. |
+| FCP-RES-035 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | After an operation has reached a final result, a system MUST answer `DELETE {status_url}` with 410 and the problem `gone`, MUST NOT undo or change that result, and MUST keep answering `GET {status_url}` with the same final envelope at least until the operation's `expires_at`. |
 | FCP-SEC-006 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | A system MUST apply the egress controls of section 9.3, including port 443 only in live mode, before sending anything to a host-supplied `resume.url`. |
 | FCP-SEC-017 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | A system MUST sign every resume and heartbeat with Standard Webhooks v1: `webhook-id`, `webhook-timestamp` in Unix seconds, and `webhook-signature` holding `v1,` plus the base64 HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{raw body}` keyed with the connection's signing secret. |
 | FCP-SEC-019 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | A signing secret MUST consist of at least 24 random bytes, written `whsec_` followed by their base64 encoding, and MUST be issued per connection and shown to the account owner only once. |
 | FCP-SEC-020 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | While a signing secret is being rotated, a system MUST sign each message with both the old and the new secret, as space-separated signatures, for an overlap of at most 7 days. |
 
-#### Host MUST (16)
+#### Host MUST (17)
 
 | ID | Chapter | Requirement |
 |---|---|---|
 | FCP-RES-005 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | A host MUST include `resume` in every call to an action that declares a pending outcome. |
 | FCP-RES-006 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | A host MUST mint a new resume token for every wait, with at least 128 bits of entropy, bound to the tenant, connection, run, step and visit, valid for one final result only, expiring with the wait, and never accepted as a credential for anything else. |
 | FCP-RES-007 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | `resume.url` MUST be an https endpoint of the host dedicated to the connection. |
-| FCP-RES-014 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | A host MUST support polling `status_url` and MUST NOT poll before `poll_after_s`, or the latest `Retry-After`, has elapsed. |
+| FCP-RES-014 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | A host MUST support polling `status_url` and, except for the polls at the wait's expiry (section 6.7) and after a cancel answered 410 (FCP-RES-036), MUST NOT poll before `poll_after_s`, or the latest `Retry-After`, has elapsed. |
 | FCP-RES-033 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | When `GET {status_url}` answers 410 `gone` before the wait has reached its expiry, a host MUST end the wait on the `error` exit with the problem type `gone`. |
 | FCP-RES-020 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | A host MUST accept resume POSTs at `resume.url` and answer them as the table of section 6.4 specifies. |
 | FCP-RES-021 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | The first final result a host accepts for a wait, by poll or by push, MUST decide the exit; later results MUST NOT change the run. |
 | FCP-RES-032 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | A host MUST check every final result it receives for a wait, by poll or by push, in this order: the envelope validates against its schema (`operation-status.schema.json#/$defs/final` for a poll, `resume-request.schema.json#/$defs/final` for a push), the outcome is in the pending outcome's `resolves_to`, and the output validates against that outcome's schema; when a check fails it MUST end the wait on the `error` exit with `undeclared_outcome` for the second check and `invalid_response` for the others, and MUST answer such a push with 400 `invalid_input`. |
 | FCP-RES-023 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | A host MUST answer a valid heartbeat with 200 and the expiry it granted, which MUST NOT exceed the host's maximum wait. |
 | FCP-RES-034 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | A host MUST answer a heartbeat whose signature or timestamp fails verification with 401 `unauthorized`, and one whose token is unknown, expired, cancelled or already used for a final result with 410 `gone`, checking the signature first and changing nothing in either case. |
+| FCP-RES-036 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | When `DELETE {status_url}` answers 410, a host MUST poll `status_url` at once, without waiting for `Retry-After`; when the poll returns a final result and the run is still at the step, the host MUST check it as FCP-RES-032 requires and follow its outcome's exit instead of `timeout`, and when the run has already left the step it MUST record the result in its audit log without changing the run. |
 | FCP-RES-027 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | A host MUST store waits and their timers durably, so that a restart neither loses a wait nor skips its expiry. |
 | FCP-RES-028 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | A host MUST take the `timeout` exit when a wait reaches its expiry without a final result. |
 | FCP-RES-030 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | A host MUST support holding a step on a pending result until a final outcome or the expiry, with the pending outcome's `resolves_to` outcomes as the step's exits. |
@@ -2000,7 +2057,7 @@ Requirements that apply to both roles appear in both lists.
 
 ### Level `test_mode`
 
-#### System MUST (6)
+#### System MUST (8)
 
 | ID | Chapter | Requirement |
 |---|---|---|
@@ -2010,6 +2067,8 @@ Requirements that apply to both roles appear in both lists.
 | FCP-PROF-021 | [13-profiles](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md) | A system MUST keep stored idempotency responses for test mode separate from those for live mode. |
 | FCP-PROF-024 | [13-profiles](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md) | Events of a subscription created with `mode` `"test"` MUST carry `fcpmode` `"test"`, and a system MUST NOT send test events to a live subscription. |
 | FCP-PROF-036 | [13-profiles](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md) | When `context.test_outcome` names an outcome that is enabled for the input and listed in the `resolves_to` of a pending outcome, a system MUST answer with that pending outcome and an operation whose `poll_after_s` is at most 10, and MUST give the operation the named final outcome within those seconds, so that the first poll after `poll_after_s`, and any resume push, carries it. |
+| FCP-PROF-037 | [13-profiles](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md) | A system that serves test mode and live mode from different `base_url`s MUST use the same `system.id` in both manifests and MUST keep their action ids, revisions, outcomes and triggers identical, so that only `capabilities` and `auth` differ between the two manifests, besides `base_url` and the URLs on its origin. |
+| FCP-PROF-039 | [13-profiles](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md) | At a `base_url` that serves only test mode, such as a sandbox whose credentials are valid only for test mode (FCP-PROF-022), a system MUST answer `forbidden` to every call and subscription request whose `mode` is absent or `"live"`, and MUST NOT treat an absent `mode` as `"test"`. |
 
 #### Host MUST (2)
 
@@ -2197,6 +2256,24 @@ Flow authors need to try a flow end to end without moving money, messaging real 
 - **[FCP-PROF-024]** _(system · test_mode)_ Events of a subscription created with `mode` `"test"` MUST carry `fcpmode` `"test"`, and a system MUST NOT send test events to a live subscription.
 - **[FCP-PROF-025]** _(host · test_mode)_ A host MUST NOT let a test-mode event start or wake a live run, nor a live event a test run.
 - **[FCP-PROF-036]** _(system · test_mode)_ When `context.test_outcome` names an outcome that is enabled for the input and listed in the `resolves_to` of a pending outcome, a system MUST answer with that pending outcome and an operation whose `poll_after_s` is at most 10, and MUST give the operation the named final outcome within those seconds, so that the first poll after `poll_after_s`, and any resume push, carries it.
+
+### Test and live on different base URLs
+
+Some systems serve test mode from a separate deployment, a sandbox with its own `base_url`, manifest and test-only credentials, and live mode from another. Both are the same system, so both manifests carry the same `system.id` ([2.2](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/02-data-model.md#22-identifiers)) and the same declarations; only `capabilities`, where the sandbox lists `test_mode`, and `auth` differ, besides `base_url` and the URLs on its origin. Because a revision number is never reused for a different declaration ([FCP-VER-006](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/11-versioning-and-extensions.md#112-revisions)), an action or trigger with the same id and revision is then the same contract on both sides.
+
+A host creates one connection for each `base_url` (2.11). An author builds and tests a flow on the sandbox connection, then moves it to the live connection, which a host allows only when the declarations match ([FCP-DISC-031](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/02-data-model.md#211-connections)). The sandbox refuses live requests (FCP-PROF-039), and a live deployment whose manifest does not list `test_mode` refuses test requests (FCP-PROF-038).
+
+- **[FCP-PROF-037]** _(system · test_mode)_ A system that serves test mode and live mode from different `base_url`s MUST use the same `system.id` in both manifests and MUST keep their action ids, revisions, outcomes and triggers identical, so that only `capabilities` and `auth` differ between the two manifests, besides `base_url` and the URLs on its origin.
+
+### Refusing the wrong mode
+
+`mode` is `live` or `test`, and an absent `mode` (possible only in a subscription request) always means live. A system never quietly runs a request in the other mode:
+
+- A system that does not list `test_mode` cannot keep a test call free of real effects, so it refuses `mode` `"test"` instead of running the call live. The rule binds every system, so its level is `core`.
+- A `base_url` that serves only test mode refuses live requests, and requests without `mode`, with `forbidden`, as it refuses test-only credentials used live (FCP-PROF-022). It never reads an absent `mode` as `"test"`: a host that sent no `mode` believes it holds a live subscription, so if the system created a test one instead, every event would carry `fcpmode` `"test"` and the host would drop each of them under FCP-PROF-025, a failure nobody sees.
+
+- **[FCP-PROF-038]** _(system · core)_ A system whose manifest does not list `test_mode` MUST answer `invalid_input` to a call or subscription request whose `mode` is `"test"`, and MUST NOT perform it as a live request.
+- **[FCP-PROF-039]** _(system · test_mode)_ At a `base_url` that serves only test mode, such as a sandbox whose credentials are valid only for test mode (FCP-PROF-022), a system MUST answer `forbidden` to every call and subscription request whose `mode` is absent or `"live"`, and MUST NOT treat an absent `mode` as `"test"`.
 
 ## 13.4 `worker_pull` (provisional)
 
@@ -2405,15 +2482,15 @@ Problem text is never shown to the people a flow talks with as-is; the flow deci
 
 | Short name | Status | Retryable | When |
 |---|---|---|---|
-| `invalid_input` | 400 | no | `input` does not validate; a non-read action was called without `Idempotency-Key`; an options request names an unknown field; an invalid `test_outcome`; a subscription's `filter` or `url` fails its checks. |
+| `invalid_input` | 400 | no | `input` does not validate; a non-read action was called without `Idempotency-Key`; an options request names an unknown field; an invalid `test_outcome`; `mode` `"test"` sent to a system that does not list `test_mode`; a subscription's `filter` or `url` fails its checks. |
 | `unsupported_version` | 400 | no | `FCP-Version` is missing or not supported. Carries `supported_versions`. |
 | `unauthorized` | 401 | no | Credentials or signature missing, invalid or expired. |
-| `forbidden` | 403 | no | Valid credentials that may not use this action, or test-only credentials used live. |
+| `forbidden` | 403 | no | Valid credentials that may not use this action, test-only credentials used live, or a live call or subscription (or one without `mode`) sent to a `base_url` that serves only test mode. |
 | `quota_exceeded` | 403 | no | A contractual quota (per day, month or plan) is used up. Waiting a few seconds will not help; compare `rate_limited`. |
 | `unknown_action` | 404 | no | No such action id. |
 | `unknown_revision` | 404 | no | The action exists but not at this revision, for example after its sunset. Carries `supported_revisions`. |
 | `in_flight` | 409 | yes | A request with the same Idempotency-Key is still being processed. |
-| `gone` | 410 | no | The operation, subscription or resume token is unknown, expired, cancelled or already used. |
+| `gone` | 410 | no | The operation, subscription or resume token is unknown, expired, cancelled or already used; or a cancel (`DELETE {status_url}`) reached an operation that already has a final result, which stands ([6.6](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md#66-cancel)). |
 | `idempotency_mismatch` | 422 | no | The Idempotency-Key was used before with a different request. |
 | `rate_limited` | 429 | yes | Too many requests; retry after `Retry-After`. |
 | `partial_failure` | 500 | no | The call failed after some effects happened and could not be undone. Carries `not_undone`. |
@@ -2484,7 +2561,7 @@ Nine fictional systems in eight sectors and eight countries. None is the API of 
 |---|---|---|---|---|
 | [`clinic-uk`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/manifests/clinic-uk/manifest.json) | Health, United Kingdom | en, cy | core, triggers, options, conversational, test_mode | Dependent pickers, `choices`, an optional outcome, a trigger with a person pointer, two auth methods. |
 | [`water-utility-kenya`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/manifests/water-utility-kenya/manifest.json) | Water, Kenya | en, sw | core, triggers, conversational, realtime | USSD-sized actions, `enabled_by`, short titles, two triggers. |
-| [`water-utility-tanzania`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/manifests/water-utility-tanzania/manifest.json) | Water and sanitation, Tanzania | sw, en | core, async, triggers, realtime | Payment control numbers, a leak report that waits for an inspection, a payment event that wakes the run. |
+| [`water-utility-tanzania`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/manifests/water-utility-tanzania/manifest.json) | Water and sanitation, Tanzania | sw, en | core, async, triggers, realtime | Payment control numbers, a leak report that waits for an inspection, a payment event that wakes the run, a state read with an optional outcome, examples per locale (`context.locale`). |
 | [`electricity-utility-tanzania`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/manifests/electricity-utility-tanzania/manifest.json) | Prepaid electricity, Tanzania | sw, en | core, async, triggers, realtime, test_mode | A mobile-money purchase that waits for the payer's PIN, then issues a token; outage triggers. |
 | [`coop-lender-brazil`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/manifests/coop-lender-brazil/manifest.json) | Credit cooperative, Brazil | pt-BR, en | core, async, options, test_mode, http_signatures | A deferred action with a pending outcome resolving to four outcomes, one enabled by a flag. |
 | [`parcel-carrier-mexico`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/manifests/parcel-carrier-mexico/manifest.json) | Logistics, Mexico | es-MX, en | core, triggers, options, conversational | Five-outcome tracking, `x-fcp-secret`, webhook and poll delivery, two correlation keys. |
@@ -2517,6 +2594,7 @@ Each file in [`/examples/messages`](https://raw.githubusercontent.com/Flow-Conne
 | | [`resume-final.json`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/messages/resume-final.json) | A signed push of the final outcome. |
 | | [`resume-heartbeat.json`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/messages/resume-heartbeat.json) | Asking for more time. |
 | | [`call-pending-realtime.json`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/messages/call-pending-realtime.json), [`status-final-registry.json`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/messages/status-final-registry.json), [`status-cancel.json`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/messages/status-cancel.json), [`resume-late.json`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/messages/resume-late.json) | Pending on a real-time channel, cancellation, and a late resume answered 410. |
+| | [`status-cancel-after-final.json`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/messages/status-cancel-after-final.json) | A cancel that arrives after the final result: 410 `gone`, the result stands, and the host polls for it (6.6). |
 | | [`call-pending-leak.json`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/messages/call-pending-leak.json) | A leak report held until the inspection result. |
 | | [`call-pending-token.json`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/messages/call-pending-token.json), [`resume-token-issued.json`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/messages/resume-token-issued.json) | A prepaid purchase (B.3). |
 | | [`call-test-mode-pending.json`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/messages/call-test-mode-pending.json) | Test mode reaching a final outcome through the pending outcome, within seconds. |

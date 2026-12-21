@@ -58,6 +58,8 @@ An FCP step's exits are its effective outcomes plus `error` and `timeout` (FCP-O
 - **`error`**: a technical problem. The builder exposes the problem's short name (FCP-OUT-015): `invalid_input` (your mapping is wrong; fix the flow), `unauthorized`/`forbidden` (connection settings), `rate_limited`/`unavailable` (try later), `effect_unknown` (see below). Give the person an honest "service unavailable, try again later" and log it; do not loop straight back into the same step.
 - **`timeout`**: the deadline passed. For an action that only reads, retrying later is safe. For an action that writes or moves money, **the effect may have happened** (FCP-OUT-015): do not call it again automatically. A new visit is a new idempotency key (§10.2), so a second call may charge twice. Tell the person you are checking, then use a read action, a pending wait or a person to find out. `effect_unknown` on `error` means the same.
 - **`per_item_of`** outcomes give one exit per item you configured (one per store, per branch); **`enabled_by`** outcomes appear only when you switched the flag on (§5.6).
+- **Several exits, one next step**: when several outcomes lead to the same place (an action with one outcome per state, say), connect them all to that step; builders should allow it (FCP-OUT-016).
+- **A `status` in the output** (an action that only reports a state, such as `get_bill` with `status` `current` or `overdue`): say it with the output, and branch with your builder's own switch on that member only if you need to (§5.2).
 
 ## 4. Use outputs, never text
 

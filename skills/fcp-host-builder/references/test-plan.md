@@ -36,6 +36,7 @@ Request fields that legitimately differ per host (ids, keys, `traceparent`, `dea
 | `status-pending.json` | Poll not before `poll_after_s` / `Retry-After` (FCP-RES-014) |
 | `status-final.json`, `status-final-registry.json` | Final outcome from `resolves_to` resumes the run on its exit |
 | `status-cancel.json` | Run stops waiting → `DELETE {status_url}` sent (FCP-RES-024) |
+| `status-cancel-after-final.json` | Cancel answered 410 `gone` → poll at once; at the wait's expiry, the run follows the final outcome instead of `timeout`; if the run had already left the step, the result is only audited (FCP-RES-036) |
 | `resume-final.json`, `resume-token-issued.json` | Signature verified; 200; run resumes on the outcome's exit; a second identical POST → 200, no change |
 | `resume-heartbeat.json` | 200 with granted `expires_at`, capped at the maximum wait (FCP-RES-023) |
 | `resume-late.json` | Wait already timed out → 410 `gone` and an audit record |
@@ -101,6 +102,7 @@ Signatures and replays (resume and event endpoints):
 - Poll answered 200 with an outcome outside `resolves_to`: wait ends on `error` with `undeclared_outcome` (FCP-RES-032). Poll answered 410 before the wait's expiry: wait ends on `error` with `gone` (FCP-RES-033). Poll answered 503: nothing changes; poll again.
 - Push and poll deliver the same final result at the same moment: run resumes once.
 - Push after `DELETE {status_url}` was accepted: 410.
+- Expiry with the operation still pending: one more poll, then `DELETE {status_url}`; 204 or 405 → `timeout`; 410 → poll at once, even inside `Retry-After`, and follow the final outcome (§6.7, FCP-RES-036). A valid push that arrives before the sequence ends resumes the run on its outcome.
 
 Durability:
 
@@ -110,6 +112,8 @@ Durability:
 Design time:
 
 - A flow with an unwired non-optional exit cannot be published (FCP-OUT-007).
+- Several exits of one step can be connected to the same next step (FCP-OUT-016).
+- Moving a flow from a test connection to a live one: allowed when both manifests carry the same `system.id` and the live one serves every action and trigger at the pinned revision; refused otherwise (FCP-DISC-031).
 - A flow using an action with `money` or `irreversible` needs explicit confirmation (FCP-SEC-028).
 - Two event waits that could share a trigger type, pointer and value: publish refused, or documented earliest-wins behaviour (FCP-TRG-028).
 - A manifest whose description contains HTML or "ignore previous instructions": shown as plain text (FCP-SEC-030).

@@ -87,7 +87,14 @@
         "input": { "type": "object" },
         "outcome": { "$ref": "defs.schema.json#/$defs/identifier" },
         "item": { "type": "string" },
-        "output": { "type": "object" }
+        "output": { "type": "object" },
+        "context": {
+          "description": "The run context the example shows. locale lets a system give one example per language for outputs whose text follows context.locale, such as choices titles.",
+          "type": "object",
+          "properties": {
+            "locale": { "$ref": "defs.schema.json#/$defs/languageTag" }
+          }
+        }
       }
     },
     "contextRequest": {

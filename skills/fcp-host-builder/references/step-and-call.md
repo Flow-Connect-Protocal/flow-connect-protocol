@@ -104,10 +104,12 @@ flag_on(input, pointer, schema):
 Refuse to publish a flow version while:
 
 - a non-optional effective exit is unwired (FCP-OUT-007);
-- an action with `money`, `irreversible` or an unknown effect is used without explicit confirmation by the author or an administrator (FCP-SEC-028);
+- an action with `money`, `irreversible` or an unknown effect is used without explicit confirmation by the author or an administrator (FCP-SEC-028); `writes` alone needs no confirmation, since quotes, carts and holds are `writes` (§2.9, §9.9);
 - a used action needs a `required` context field you cannot send (FCP-CALL-018), or a pending outcome and you lack `async` (FCP-CONF-005);
 - a connection's manifest has been unavailable or invalid for longer than `max-age` plus at least 24 hours (FCP-DISC-028);
 - two waits could hold on the same trigger type, correlation pointer and value at once (FCP-TRG-028), unless you wake only the earliest and document it.
+
+Let authors connect several exits of one step to the same next step (FCP-OUT-016). Moving a flow to another connection (from a test deployment to a live one, say) is allowed only when both manifests carry the same `system.id` and the target serves every action and trigger the flow uses at the pinned revision (FCP-DISC-031).
 
 Warn (do not block) when a used revision is deprecated, with its sunset date (FCP-VER-011). When an author upgrades to a newer revision, show the changes to inputs and outcomes and require every new non-optional outcome wired (FCP-VER-012).
 

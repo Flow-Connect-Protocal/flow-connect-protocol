@@ -1,0 +1,31 @@
+{
+  "title": "Cancel after the final result",
+  "description": "At the wait's expiry the host polled once more, found the operation still pending and sent a cancel, but the resident had answered in between. The system keeps the result and answers 410 gone (FCP-RES-035); the host polls at once and follows the final outcome's exit instead of timeout (FCP-RES-036).",
+  "kind": "operation_cancel",
+  "manifest": "civic-registry-india",
+  "action": "request_consent",
+  "request": {
+    "from": "host",
+    "method": "DELETE",
+    "url": "https://api.civic-registry.example/fcp/operations/op_cr_9d4e10",
+    "headers": {
+      "Authorization": "Bearer <access token from the stored connection>",
+      "FCP-Version": "2026-12-22"
+    }
+  },
+  "response": {
+    "status": 410,
+    "headers": {
+      "Content-Type": "application/problem+json",
+      "FCP-Version": "2026-12-22"
+    },
+    "body": {
+      "type": "https://flowconnectprotocol.org/problems/gone",
+      "title": "The operation already has a final result",
+      "status": 410,
+      "retryable": false,
+      "detail": "The resident answered before the cancel arrived. The result stands; fetch it from the status URL."
+    },
+    "schema": "problem.schema.json"
+  }
+}
