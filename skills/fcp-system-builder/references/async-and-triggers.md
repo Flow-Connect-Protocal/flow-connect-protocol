@@ -54,7 +54,7 @@ FCP-Version: 2026-12-22
 - `status_url` is https on the origin of `base_url` (FCP-RES-004, FCP-SEC-015).
 - Return the pending result before `context.deadline_ms` runs out whenever the final outcome cannot be reached in time (FCP-RES-003); within 3 s under `realtime` (FCP-PROF-014). If the final outcome is ready in time, you may answer it directly with 200.
 - Store the `resume` target (`url`, `token`, `expires_at`) with the operation. Return the token exactly as received and use it for nothing else (FCP-RES-008).
-- The 202 is a complete response for idempotency: a retry of the same visit replays it.
+- The 202 is a final response for idempotency: store it against the key, and a retry of the same visit replays it (FCP-REL-005).
 
 ## The status endpoint
 
@@ -64,7 +64,7 @@ FCP-Version: 2026-12-22
 |---|---|---|
 | Still pending | 202 + `Retry-After` | the pending result (`operation-status.schema.json#/$defs/pending`) (FCP-RES-009) |
 | Final | 200 | `{ "operation_id", "outcome", "output", "item"? }` (`$defs/final`) (FCP-RES-010) |
-| Unknown, cancelled, or expired without a final outcome | 410 | problem `gone` (FCP-RES-013) |
+| Unknown, cancelled, or expired without a final outcome | 410 | problem `gone` (FCP-RES-013); a host still waiting ends the wait on its `error` exit (FCP-RES-033) |
 
 - The final `outcome` is one of the pending outcome's `resolves_to`; its `output` validates against that outcome's schema (FCP-RES-010).
 - Once final, every later poll and push carries the same outcome and output (FCP-RES-011): store the final envelope and serve it verbatim.
@@ -90,13 +90,13 @@ webhook-signature: v1,<base64 HMAC-SHA256>
 - Headers `FCP-Version` (the connection's version, FCP-VER-003), `Content-Type: application/json`, a Standard Webhooks signature; body valid against `resume-request.schema.json#/$defs/final` (FCP-RES-016).
 - Never send after `resume.expires_at`, as extended by heartbeats the host granted (FCP-RES-017).
 - Retries reuse the same `webhook-id`; stop on any 2xx, 400, 401, 403, 404 or 410 reply, and no later than 72 hours after the first attempt (FCP-RES-018).
-- How the host answers: 200 for the first valid result and for repeats; 401 for a bad signature or a timestamp more than 5 minutes off; 410 when the wait is unknown, expired, cancelled or used by a different result; 400 `invalid_input` when the outcome is not in `resolves_to` or the output is invalid (§6.4).
+- How the host answers, checking in this order (§6.4): 401 `unauthorized` for a bad signature or a timestamp more than 5 minutes off; 410 `gone` when the token is unknown, expired, cancelled or used by a different result; 200 for a repeat of the accepted result; 400 `invalid_input` when the body fails `resume-request.schema.json#/$defs/final`, the outcome is not in `resolves_to` or the output fails its schema, and the host then ends the wait on its `error` exit (FCP-RES-032); 200 for the first valid result. A 400 is final: fix the bug, do not resend.
 - On 410, record that your final result was not used and compensate where your domain requires, for example refund a payment whose flow no longer waits (FCP-RES-019).
 - Send the trace context of the originating call (FCP-REL-025).
 
 ## Signing with Standard Webhooks
 
-Resumes, heartbeats (FCP-SEC-017) and event deliveries (FCP-SEC-018):
+Resumes, heartbeats (FCP-SEC-017) and event deliveries (FCP-SEC-018). The signing-secret rules below apply to events as much as to resumes (FCP-SEC-034):
 
 ```
 webhook-id:        unique message id (for events, equal to the CloudEvents id)
@@ -113,12 +113,12 @@ To check your signer, sign the body of `examples/messages/resume-token-issued.js
 
 ## Heartbeat and cancel
 
-- **Heartbeat** (optional, FCP-RES-022): POST to `resume.url`, signed like a resume, body `{ "token", "operation_id", "extend_until" }` (`resume-request.schema.json#/$defs/heartbeat`). The host answers 200 `{ "expires_at" }` with what it granted, capped at its own maximum wait (FCP-RES-023). Use the granted value, not the one you asked for.
+- **Heartbeat** (optional, FCP-RES-022): POST to `resume.url`, signed like a resume, body `{ "token", "operation_id", "extend_until" }` (`resume-request.schema.json#/$defs/heartbeat`). The host answers 200 `{ "expires_at" }` with what it granted, capped at its own maximum wait (FCP-RES-023). Use the granted value, not the one you asked for. It answers 401 for a bad signature or timestamp, and 410 `gone` when the token is unknown, expired, cancelled or already used (FCP-RES-034): a 410 means the host no longer waits, so treat a final result you reach later as unused (FCP-RES-019).
 - **Cancel**: hosts send `DELETE {status_url}` when a run stops waiting (FCP-RES-024). Answer 204 if you support cancellation (FCP-RES-025), else 405; after a cancellation you accepted, never deliver a resume for that operation (FCP-RES-026), and answer polls with 410 `gone` (FCP-RES-013).
 
 ## Egress controls for host URLs
 
-`resume.url` and subscription `url` come from the host, so check them before sending anything: apply the egress controls of §9.3 (FCP-SEC-006, FCP-SEC-007). Resolve every A and AAAA record and refuse the destination if any address, after canonicalising IPv4-mapped, IPv4-compatible and NAT64 forms, is in a blocked range; connect only to the address you validated; do not follow redirects. Blocked ranges:
+`resume.url` and subscription `url` come from the host, so check them before sending anything: apply the egress controls of §9.3 (FCP-SEC-006, FCP-SEC-007). In live mode, connect only to port 443; test mode may use another port, such as a staging server on 8443, with every other control still applied. Resolve every A and AAAA record and refuse the destination if any address, after canonicalising IPv4-mapped, IPv4-compatible and NAT64 forms, is in a blocked range; connect only to the address you validated; do not follow redirects. Blocked ranges:
 
 - IPv4 `0.0.0.0/8`, `10.0.0.0/8`, `100.64.0.0/10`, `127.0.0.0/8`, `169.254.0.0/16`, `172.16.0.0/12`, `192.0.0.0/24`, `192.0.2.0/24`, `192.168.0.0/16`, `198.18.0.0/15`, `198.51.100.0/24`, `203.0.113.0/24`, `224.0.0.0/4`, `240.0.0.0/4`, `255.255.255.255/32`
 - IPv6 `::/128`, `::1/128`, `::ffff:0:0/96` (as the mapped IPv4), `64:ff9b::/96` and `64:ff9b:1::/48` (as the embedded IPv4), `100::/64`, `2001:db8::/32`, `fc00::/7`, `fe80::/10`, `ff00::/8`
@@ -186,7 +186,7 @@ webhook-signature: v1,<base64 HMAC-SHA256>
 
 - POST to the subscription `url` as `application/cloudevents+json` with `FCP-Version`, a Standard Webhooks signature and a body valid against `event.schema.json#/$defs/webhook` (FCP-TRG-012, FCP-SEC-018).
 - `type` is the trigger type, `fcprevision` the subscribed revision, `fcpsubscription` the subscription id, `data` valid against that revision's payload, `subject` the string form of the member at the trigger's `subject` pointer (FCP-TRG-013).
-- `id` is unique per `source`, stable across retries, and equal to the `webhook-id` header (FCP-TRG-014). `source` should be your `base_url` (FCP-TRG-015). `time` is when the change happened.
+- `id` is unique per `source`, stable across retries, and equal to the `webhook-id` header (FCP-TRG-014). `source` is your `base_url`, exactly as the manifest gives it (FCP-TRG-015): hosts deduplicate by `source` and `id`. `time` is when the change happened.
 - Retry failures with exponential backoff for up to 72 hours (FCP-TRG-018); never after 72 hours from the first attempt or after a 400, 401, 403, 404 or 410 reply (FCP-TRG-019). On 410, delete the subscription (FCP-TRG-020).
 - The host answers 200 with `{ "result": "started" | "woke" | "ignored", "run_id"? }`; `ignored` is a success: do not retry it.
 

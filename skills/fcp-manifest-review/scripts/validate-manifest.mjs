@@ -2,8 +2,8 @@
 // Validates one or more FCP manifests with the FCP repository's own validator
 // (scripts/validate.mjs): the JSON Schemas plus every manifest check of
 // section 3.7 that can be tested offline. For a manifest fetched from a URL it
-// also checks the response headers of FCP-DISC-017 and the size limit of
-// FCP-DISC-022.
+// also checks the response headers of FCP-DISC-017 (FCP-DISC-023 for detail
+// documents) and the size limit of FCP-DISC-022.
 //
 // Usage:
 //   node validate-manifest.mjs [--fcp-repo <path>] [--header "Name: value"] <manifest.json | https://...> [more ...]
@@ -249,7 +249,7 @@ async function fetchDetails(text, dir, problems) {
         problems.push(`detail document ${a.href} answered HTTP ${res.status}, expected 200`);
         continue;
       }
-      checkHeaders(`detail document ${a.href}`, res, problems, { maxAge: false });
+      checkHeaders(`detail document ${a.href}`, res, problems, { rule: "FCP-DISC-023", note: false });
       writeFileSync(join(dir, "actions", `${a.id}.json`), await res.text());
     } catch (err) {
       problems.push(`could not fetch detail document ${a.href}: ${err.message}`);
@@ -257,17 +257,17 @@ async function fetchDetails(text, dir, problems) {
   }
 }
 
-function checkHeaders(what, res, problems, { maxAge = true } = {}) {
+function checkHeaders(what, res, problems, { rule = "FCP-DISC-017", note = true } = {}) {
   const ct = res.headers.get("content-type") || "";
   const etag = res.headers.get("etag");
   const cc = res.headers.get("cache-control") || "";
-  if (!/^application\/json\b/i.test(ct)) problems.push(`${what}: Content-Type is "${ct}", expected application/json (FCP-DISC-017)`);
-  if (!etag) problems.push(`${what}: no ETag header (${maxAge ? "FCP-DISC-017" : "FCP-DISC-023"})`);
-  if (!cc) problems.push(`${what}: no Cache-Control header (${maxAge ? "FCP-DISC-017" : "FCP-DISC-023"})`);
-  else if (maxAge && !/(^|[\s,])max-age=\d+/i.test(cc)) problems.push(`${what}: Cache-Control "${cc}" has no max-age (FCP-DISC-017)`);
+  if (!/^application\/json\b/i.test(ct)) problems.push(`${what}: Content-Type is "${ct}", expected application/json (${rule})`);
+  if (!etag) problems.push(`${what}: no ETag header (${rule})`);
+  if (!cc) problems.push(`${what}: no Cache-Control header (${rule})`);
+  else if (!/(^|[\s,])max-age=\d+/i.test(cc)) problems.push(`${what}: Cache-Control "${cc}" has no max-age (${rule})`);
   // Whether the manifest varies by credentials or language (FCP-DISC-029) cannot
   // be known from one fetch; print what was served so a person can judge.
-  if (maxAge) {
+  if (note) {
     console.log(`note: ${what} served with Cache-Control "${cc}" and Vary "${res.headers.get("vary") || ""}"`);
   }
 }

@@ -19,7 +19,9 @@ A full threat model is a pending deliverable before 1.0.
 
 ## 9.3 Egress controls
 
-Every outbound request a host makes on behalf of a connection goes through egress controls ([OWASP SSRF guidance](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html)).
+Every outbound request a host makes on behalf of a connection goes through egress controls ([OWASP SSRF guidance](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html)). The egress controls are the four rules of FCP-SEC-002 to FCP-SEC-004: resolve the destination and refuse blocked ranges, connect only to the validated address, follow no redirects, and in live mode use port 443 only.
+
+The same controls protect systems. A system that sends a resume, heartbeat or event to a URL the host supplied applies all of them, the port rule included (FCP-SEC-006, FCP-SEC-007). So in live mode both roles connect only to port 443, whichever way the request goes, and a host gives systems only URLs on port 443. Test mode may use other ports, for example a staging server on port 8443; every other egress control still applies.
 
 | Blocked destination ranges |
 |---|
@@ -29,10 +31,10 @@ Every outbound request a host makes on behalf of a connection goes through egres
 
 - **[FCP-SEC-002]** _(host · core)_ A host MUST send every outbound FCP request (manifest, detail document, call, options, status, cancel, subscription, OAuth token) through egress controls that resolve every A and AAAA record of the destination and refuse the request if any resolved address, after canonicalising IPv4-mapped, IPv4-compatible and NAT64 forms, falls in a blocked range of section 9.3.
 - **[FCP-SEC-003]** _(host · core)_ A host MUST connect only to an address it validated, without a second name lookup, and MUST NOT follow HTTP redirects.
-- **[FCP-SEC-004]** _(host · core)_ In live mode a host MUST connect only to port 443.
+- **[FCP-SEC-004]** _(host · core)_ In live mode a host MUST connect only to port 443, and MUST give systems a `resume.url` or subscription `url` only on port 443.
 - **[FCP-SEC-005]** _(host · core)_ A host MUST refuse to create a connection whose manifest or `base_url` fails egress controls, and MUST report a call refused by egress controls as `destination_blocked` on the `error` exit.
-- **[FCP-SEC-006]** _(system · async)_ A system MUST apply the egress controls of section 9.3 before sending anything to a host-supplied `resume.url`.
-- **[FCP-SEC-007]** _(system · triggers)_ A system MUST apply the egress controls of section 9.3 before sending anything to a host-supplied subscription `url`.
+- **[FCP-SEC-006]** _(system · async)_ A system MUST apply the egress controls of section 9.3, including port 443 only in live mode, before sending anything to a host-supplied `resume.url`.
+- **[FCP-SEC-007]** _(system · triggers)_ A system MUST apply the egress controls of section 9.3, including port 443 only in live mode, before sending anything to a host-supplied subscription `url`.
 
 ## 9.4 Authentication
 
@@ -74,6 +76,8 @@ webhook-signature: v1,<base64 HMAC-SHA256 over "msg_2QxW9d.1808936400.<raw body>
 
 The system issues the signing secret with the account's credentials (`whsec_` followed by base64 of at least 24 random bytes) and shows it once; the user enters it in the host when creating the connection. Host-to-system calls are authenticated by credentials; the `http_signatures` profile adds RFC 9421 signatures for regulated systems ([13.5](13-profiles.md#135-http_signatures)).
 
+The rules below apply to every signed message: resumes and heartbeats (level `async`) and event deliveries (level `triggers`). A requirement belongs to one level, so the rules are written for `async` and restated for `triggers` by FCP-SEC-018, FCP-SEC-034 and FCP-SEC-035. A system or host that implements only `triggers` meets them all the same.
+
 - **[FCP-SEC-017]** _(system · async)_ A system MUST sign every resume and heartbeat with Standard Webhooks v1: `webhook-id`, `webhook-timestamp` in Unix seconds, and `webhook-signature` holding `v1,` plus the base64 HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{raw body}` keyed with the connection's signing secret.
 - **[FCP-SEC-018]** _(system · triggers)_ A system MUST sign every event delivery as FCP-SEC-017 specifies for resumes.
 - **[FCP-SEC-019]** _(system · async)_ A signing secret MUST consist of at least 24 random bytes, written `whsec_` followed by their base64 encoding, and MUST be issued per connection and shown to the account owner only once.
@@ -82,6 +86,8 @@ The system issues the signing secret with the account's credentials (`whsec_` fo
 - **[FCP-SEC-022]** _(host · async)_ A host MUST reject, with 401 and no change of state, a message whose `webhook-timestamp` differs from its clock by more than 5 minutes.
 - **[FCP-SEC-023]** _(host · async)_ A host MUST hold at least two active signing secrets per connection so that rotation needs no downtime.
 - **[FCP-SEC-024]** _(host · async)_ A host SHOULD rate-limit and log failed signature verifications.
+- **[FCP-SEC-034]** _(system · triggers)_ A system that delivers events MUST meet FCP-SEC-019 and FCP-SEC-020 for the signing secrets it signs them with.
+- **[FCP-SEC-035]** _(host · triggers)_ A host that receives events MUST meet FCP-SEC-021, FCP-SEC-022 and FCP-SEC-023 for event deliveries, and SHOULD meet FCP-SEC-024.
 
 ## 9.8 Data minimisation
 

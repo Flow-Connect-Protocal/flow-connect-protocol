@@ -31,8 +31,8 @@ For FCP `2026-12-22`. "Validator" means the repository's `scripts/validate.mjs`,
 | M4 | `base_url` absolute https, no query, fragment or trailing slash | validator (schema) |
 | M5 | Every language map has the default language; keys listed in `languages` | validator |
 | M6 | `input`, `output`, `payload` roots are `type: object`; `$ref`s local or into the shared definitions | validator |
-| M7 | `input` and `filter` use only the input subset (§2.4) | validator (schema) |
-| M8 | `x-fcp-*` only where allowed, valid values; short titles ≤ 20 characters in every language | validator |
+| M7 | `input` and `filter` use only the input subset (§2.4): no `$schema` or `$id`; every `oneOf` branch a labelled constant (`const`, `title`, optional `x-fcp-short-title`, nothing else) | validator (schema) |
+| M8 | `x-fcp-*` only where allowed, valid values (`x-fcp-secret` and `x-fcp-static` only as `true`); short titles ≤ 20 characters in every language | validator |
 | M9 | ≥ 1 outcome; names unique; none named `error` or `timeout`; each has `name`, `class`, `title`, `output` | validator |
 | M10 | `per_item_of` → array of strings or objects with string `id`, never on pending; `enabled_by` → boolean | validator |
 | M11 | `connection_test` names a current action, effects exactly `["reads"]`, no required input | validator |
@@ -89,15 +89,15 @@ For FCP `2026-12-22`. "Validator" means the repository's `scripts/validate.mjs`,
 
 ## Latency and real-time fit
 
-- The class matches the synchronous answer's p99 (FCP-DISC-012). Ask for measurements; under `realtime`, published p99 per action is a SHOULD (FCP-PROF-017).
+- The class is the time until the **final outcome** is known, at p99 from receiving the call (§2.10, FCP-DISC-012). For an action with a pending outcome, that is the operation's final outcome, not the 202. Ask for measurements; under `realtime`, published p99 per action is a SHOULD (FCP-PROF-017).
+- **Person**: an action with a pending outcome declared `instant` or `interactive` is suspect, since the operation would then end within seconds; an action that waits hours or days for a person (an inspection, an underwriter) is `deferred`, one that waits seconds to minutes (a payer's PIN) is `slow`. A class faster than the truth is a blocker (FCP-DISC-012).
 - `deferred` requires a pending outcome (FCP-OUT-005, validator). `slow` without a pending outcome cannot run on real-time channels (FCP-PROF-015, validator warns): should-fix if the system serves USSD or voice.
-- Under `realtime`: `instant` ≤ 1 s and `interactive` ≤ 3 s at p99 (FCP-PROF-013); pending results within 3 s (FCP-PROF-014).
-- The spec is ambiguous about which class an action with a pending outcome declares (DISC-012 versus OUT-005 and the examples). Do not raise a blocker over it; note it.
+- The synchronous answer is bounded separately: within `context.deadline_ms` (FCP-CALL-010, FCP-RES-003). Under `realtime`: `instant` ≤ 1 s and `interactive` ≤ 3 s at p99 (FCP-PROF-013); pending results within 3 s (FCP-PROF-014).
 
 ## Context and privacy
 
 - Each extra context field has a `purpose` that a tenant can understand, and `required` only if the action cannot run without it (FCP-CALL-016).
-- `contact.ref` instead of `contact.phone` or `contact.name` when the system only needs to recognise a returning person (FCP-PROF-006).
+- `contact.ref` instead of `contact.phone` or `contact.name` when the system only needs to recognise a returning person (FCP-PROF-006). An action that requests `contact.phone` or `contact.name` always receives `contact.ref` too (FCP-CALL-015, FCP-PROF-004).
 - Personal data in inputs, outputs and payloads marked `x-fcp-sensitive` (`redact`, or `last4` for phones, cards, tokens) (FCP-SEC-026). Names, phones, national IDs, addresses, dates of birth, health data, tokens. Should-fix.
 - `privacy_url` and `terms_url` present for systems handling personal data (nit, no rule).
 
@@ -106,7 +106,7 @@ For FCP `2026-12-22`. "Validator" means the repository's `scripts/validate.mjs`,
 - `base_url`, every `href`, and (in docs and examples) `status_url` and subscription `Location` on the same origin (FCP-SEC-015; M14 for `href`). Blocker.
 - Served over HTTPS only (FCP-SEC-001, FCP-DISC-014).
 - `auth` methods are ones hosts know; `none` only with `test_mode` (FCP-SEC-010). `oauth2_client_credentials` with an `audience` or a token issued for this system only (FCP-SEC-011).
-- `setup_url` explains how to obtain credentials and the signing secret (needed for `async` and `triggers`, FCP-SEC-019).
+- `setup_url` explains how to obtain credentials and the signing secret (needed for `async` and `triggers`, FCP-SEC-019, FCP-SEC-034).
 - No secrets, internal hostnames or real personal data in descriptions or examples (examples are public).
 - Manifest text contains no markup or instructions aimed at people or AI assistants; hosts treat it as untrusted data (FCP-SEC-030), so such text is at best useless and at worst a red flag. Should-fix.
 
@@ -116,6 +116,7 @@ For FCP `2026-12-22`. "Validator" means the repository's `scripts/validate.mjs`,
 - `subject` and every `correlation` pointer resolve to scalar payload members (FCP-TRG-002, validator).
 - **Person**: each correlation member is also returned by some action output, so a flow can store it and wait (§7.5); each identifies one case (a tracking number, not an area) or the docs explain the shared-value limit (FCP-TRG-028).
 - Payloads carry the full current state of the subject (FCP-TRG-016) and stay thin, with personal data marked (FCP-TRG-017).
+- In docs and examples, every event's `source` is the system's `base_url` exactly as the manifest gives it (FCP-TRG-015; the validator checks the repository's example messages). Hosts deduplicate by `source` and `id`, so a `source` that varies breaks deduplication.
 - Examples validate against the payload (FCP-TRG-003, validator).
 - `profiles.conversational.contact` pointers resolve to an E.164 `phone` and string `name`/`ref` (FCP-PROF-011).
 
@@ -134,8 +135,8 @@ For FCP `2026-12-22`. "Validator" means the repository's `scripts/validate.mjs`,
 
 ## Lifecycle
 
-- A deprecated revision has `sunset` (M13) and `replaced_by` (FCP-VER-007); the sunset is at least 12 months after it was announced (FCP-VER-008).
-- After the sunset, calls get `unknown_revision` with `supported_revisions` (FCP-VER-009); the revision can then leave the manifest.
+- A deprecated revision has `sunset` (M13) and `replaced_by` (FCP-VER-007); the sunset is at least 12 months after the day the revision was first published as deprecated, never moved earlier, and the revision is served through it (FCP-VER-008).
+- After the sunset date, calls get `unknown_revision` listing the revisions still served in `supported_revisions` (FCP-VER-009); the revision can then leave the manifest.
 - Revision numbers only increase (FCP-VER-006). For a change review, use `scripts/diff-manifests.mjs` and [breaking-changes.md](breaking-changes.md).
 
 ## Serving
@@ -144,7 +145,7 @@ Live manifests (the wrapper checks the first four):
 
 - HTTPS, no redirect (FCP-DISC-014, FCP-SEC-001).
 - `Content-Type: application/json`, `ETag`, `Cache-Control` with `max-age` (FCP-DISC-017).
-- Detail documents with `ETag` and `Cache-Control` (FCP-DISC-023).
+- Detail documents with `Content-Type: application/json`, `ETag` and `Cache-Control` with `max-age`, like the manifest (FCP-DISC-023).
 - At most 1 MiB, else an action index with `href`s (FCP-DISC-022).
 - 304 on a matching `If-None-Match` (FCP-DISC-018).
 - Stable array order across fetches (FCP-DISC-019): fetch twice and compare.

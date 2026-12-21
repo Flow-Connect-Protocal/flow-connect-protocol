@@ -42,34 +42,41 @@ A system may also answer a pending action with 200 and a final outcome directly;
 
 ## The resume endpoint
 
-`POST {resume.url}`, for resumes and heartbeats:
+`POST {resume.url}`, for resumes and heartbeats. The order is the table of §6.4, stopping at the first row that applies; the signature comes first, so a sender that cannot sign learns nothing about tokens or waits:
 
 ```text
 on_resume(request, connection):
-    if not verify_webhook(request.raw_body, request.headers, connection.active_secrets):   # FCP-SEC-021, FCP-SEC-022
+    if connection is none or not verify_webhook(request.raw_body, request.headers, connection.active_secrets):  # FCP-SEC-021, FCP-SEC-022
         audit(...); rate_limit(...)                                                         # FCP-SEC-024
-        return 401 problem("unauthorized")
+        return 401 problem("unauthorized")                                                  # row 1; heartbeats too (FCP-RES-034)
     body = parse_json(request.raw_body)
-    wait = waits.find_by_token_hash(connection, hash(body.token))
+    wait = waits.find_by_token_hash(connection, hash(body.token))   # absent or non-string token: no wait
+    live = wait is not none and wait.state == "waiting" and wait.expires_at >= now()
     if body has "extend_until":                                     # heartbeat
-        if wait is none or wait.state != "waiting": return 410 problem("gone")
+        if not live: return 410 problem("gone")                     # unknown, expired, cancelled or used; no change (FCP-RES-034)
         granted = min(body.extend_until, wait.started_at + MAX_WAIT)   # never beyond your maximum wait
         wait.expires_at = max(wait.expires_at, granted)
         return 200 { "expires_at": wait.expires_at }                # FCP-RES-023
-    if wait is none or wait.state in ("timed_out", "cancelled") or wait.expires_at < now():
-        audit(...); return 410 problem("gone")                      # FCP-RES-020
-    if wait.state == "resolved":
-        if same_result(wait, body): return 200                      # repeat of the accepted result, no change
-        return 410 problem("gone")                                  # used by a different result
-    if body.outcome not in wait.resolves_to or not validate(outcome_schema(body.outcome), body.output):
-        wait.end(exit = "error", problem = "invalid_response")      # the wait ends on error (§6.4)
-        return 400 problem("invalid_input")
-    wait.resolve(body.outcome, body.output, body.item)              # first accepted result decides (FCP-RES-021)
+    if wait is not none and wait.state == "resolved" and same_result(wait, body):
+        return 200                                                  # row 3: repeat of the accepted result, no change
+    if not live:
+        audit(...); return 410 problem("gone")                      # row 2: unknown, expired, cancelled, or used by a different result
+    problem = check_final(wait, body, "resume-request.schema.json#/$defs/final")   # rows 4 to 6 (FCP-RES-032)
+    if problem:
+        wait.end(exit = "error", problem = problem)                 # the flow sees undeclared_outcome or invalid_response
+        return 400 problem("invalid_input")                         # the system only ever sees a system type (FCP-ERR-008)
+    wait.resolve(body.outcome, body.output, body.item)              # row 7: first accepted result decides (FCP-RES-021)
     return 200                                                      # then continue the run asynchronously
+
+check_final(wait, envelope, schema):                                # the same checks for polls and pushes (FCP-RES-032)
+    if not validate(schema, envelope):                     return "invalid_response"
+    if envelope.outcome not in wait.resolves_to:           return "undeclared_outcome"
+    if not validate(outcome_schema(envelope.outcome), envelope.output): return "invalid_response"
+    return none
 ```
 
-- Validate the body against `resume-request.schema.json` (`final` or `heartbeat`); a body that fits neither is `invalid_input`.
-- The spec says a bad final result ends the wait on the `error` exit but does not name the problem type the flow sees. `invalid_response` (or `undeclared_outcome` for an outcome outside `resolves_to`) matches how §5.7 treats the same faults in a synchronous answer.
+- A repeat of the result you accepted is never a 410: a system that retries a push you already accepted (by push or poll) gets 200, even after the wait's expiry, so it does not wrongly compensate (§6.4 rows 2 and 3, FCP-RES-019).
+- A 400 is final for the system (FCP-RES-018), so the wait must end on `error` at the same moment; never leave it waiting for a corrected push.
 - Use a transaction or row lock so a push and a poll arriving together cannot both resolve the wait.
 - Reply quickly; continue the run after replying.
 - Audit every resume and its verification result (FCP-SEC-031).
@@ -78,9 +85,9 @@ on_resume(request, connection):
 
 - Poll `GET {status_url}` with the connection's credentials and `FCP-Version`, never sooner than `poll_after_s` after the 202 or the latest `Retry-After` (FCP-RES-014). Use backoff when the system does not say.
 - 202 with the pending result: still pending; schedule the next poll.
-- 200 with `{ operation_id, outcome, output, item? }`: check it validates against `operation-status.schema.json#/$defs/final`, the outcome is in `resolves_to` and the output validates; then resolve the wait as above. A bad final result ends the wait on `error`.
-- 410 `gone`: the operation is unknown, cancelled or expired. The spec does not name the exit; take `error` with `gone`.
-- Problems and transport failures: retry later, with the §10.3 rules; the wait's expiry still applies.
+- 200 with `{ operation_id, outcome, output, item? }`: run `check_final(wait, body, "operation-status.schema.json#/$defs/final")`; on success resolve the wait as above, on failure end it on `error` with the problem type returned (FCP-RES-032).
+- 410 `gone` before the wait's expiry: the operation will never have a final outcome; end the wait on `error` with `gone` (FCP-RES-033). At the expiry itself, take `timeout` as usual.
+- Retryable problems, other problems and transport failures: change nothing; poll again later with the §10.3 rules. The wait's expiry still applies.
 - Push and poll are interchangeable: whichever result you accept first decides the exit (FCP-RES-021).
 
 ## Expiry, timeout and cancel
@@ -102,12 +109,15 @@ on_resume(request, connection):
 `POST {subscription url}`:
 
 ```text
-on_event(request, subscription):
-    if subscription is unknown or no longer used: return 410 problem("gone")            # FCP-TRG-024
-    if not verify_webhook(request.raw_body, request.headers, subscription.connection.active_secrets):
-        return 401 problem("unauthorized")                                                # FCP-TRG-021
+on_event(request, url):
+    connection = connections.for_event_url(url)           # kept until its subscriptions are gone
+    if connection is none or not verify_webhook(request.raw_body, request.headers, connection.active_secrets):
+        audit(...); rate_limit(...)                                                       # FCP-SEC-035
+        return 401 problem("unauthorized")                                                # FCP-TRG-021, always first
+    subscription = connection.subscription_for(url)
+    if subscription is none or no longer used: return 410 problem("gone")                 # FCP-TRG-024
     event = parse_json(request.raw_body)                  # validate against event.schema.json#/$defs/webhook
-    if seen = dedupe.get(subscription.connection, event.id): return 200 seen.ack          # FCP-TRG-022 (keep ≥ 72 h)
+    if seen = dedupe.get(subscription, event.source, event.id): return 200 seen.ack       # FCP-TRG-022 (keep ≥ 72 h)
     decl = manifest.trigger(event.type, event.fcprevision)
     if decl is none or not validate(decl.payload, event.data):
         return 400 problem("invalid_input")                                               # FCP-TRG-023, act on nothing
@@ -116,16 +126,18 @@ on_event(request, subscription):
     start = start_flows(event, test)                      # published flows that start on this trigger, same mode
     ack = woke ? { result: "woke", run_id: woke[0], runs: woke + start }     # woke wins over started (§7.4)
         : start ? { result: "started", run_id: start[0] } : { result: "ignored" }
-    dedupe.put(subscription.connection, event.id, ack)
+    dedupe.put(subscription, event.source, event.id, ack)
     return 200 ack                                        # FCP-TRG-025, within 10 s (FCP-TRG-026)
 ```
 
 - Check `event.type` and `fcpsubscription` match the subscription the URL belongs to.
+- Deduplicate by the pair (`source`, `id`), per subscription (FCP-TRG-022): `id` is unique only within its `source`, which is the system's `base_url` (FCP-TRG-015), and keying per subscription keeps one tenant's events from suppressing another's.
+- Delete a connection's subscriptions before deleting the connection; until then keep its secrets, so a late delivery is verified and gets 410 rather than 401.
 - When an event affects several flows, `woke` wins over `started`, `run_id` names the first run and `runs` may list them all (§7.4).
 - Do the runs' work after replying (FCP-TRG-026).
 - Events may arrive in any order (FCP-TRG-029). Payloads carry the full current state of the subject (FCP-TRG-016); compare `time` with the last event you processed for the same `subject` if order matters to the flow.
 - You may keep an event that matched no wait for a documented time to live, to wake a wait that starts later (FCP-TRG-030); otherwise it is `ignored`.
-- Poll delivery (FCP-TRG-033): call `GET {base_url}/events?trigger=…&cursor=…&limit=…`, store `next_cursor` after processing each page, wait `poll_after_s`, and apply every check above except the signature (FCP-TRG-034).
+- Poll delivery (FCP-TRG-033): call `GET {base_url}/events?trigger=…&cursor=…&limit=…`, store `next_cursor` after processing each page, wait `poll_after_s`, and apply every check above except the signature and the subscription check, deduplicating per connection and trigger (FCP-TRG-034, FCP-TRG-022).
 
 ## Correlation
 

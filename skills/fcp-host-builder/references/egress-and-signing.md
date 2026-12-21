@@ -17,7 +17,7 @@ Every outbound request a host makes for a connection (manifest, detail document,
 - **[FCP-SEC-001]** HTTPS with TLS 1.2 or later and certificate validation; no plaintext HTTP.
 - **[FCP-SEC-002]** Resolve every A and AAAA record of the destination and refuse the request if any resolved address, after canonicalising IPv4-mapped, IPv4-compatible and NAT64 forms, falls in a blocked range.
 - **[FCP-SEC-003]** Connect only to an address you validated, without a second name lookup, and never follow HTTP redirects.
-- **[FCP-SEC-004]** In live mode, connect only to port 443.
+- **[FCP-SEC-004]** In live mode, connect only to port 443, and give systems a `resume.url` or subscription `url` only on port 443 (systems apply the same controls, port included, FCP-SEC-006, FCP-SEC-007). Test mode may use other ports, such as a staging server on 8443; every other control still applies.
 - **[FCP-SEC-005]** Refuse to create a connection whose manifest or `base_url` fails egress controls; report a call refused by egress controls as `destination_blocked` on the `error` exit.
 
 Blocked destination ranges (§9.3, verbatim):
@@ -74,7 +74,7 @@ And each of these must still work: a public IPv4 address on 443; a public IPv6 a
 
 ## Verifying Standard Webhooks signatures
 
-Resumes, heartbeats and pushed events arrive signed with the connection's signing secret (§9.7):
+Resumes, heartbeats and pushed events arrive signed with the connection's signing secret (§9.7). The rules below hold for event deliveries exactly as for resumes (FCP-SEC-035):
 
 ```
 webhook-id: msg_2QxW9d
@@ -88,18 +88,19 @@ Rules:
 - **[FCP-SEC-022]** Reject, with 401 and no change of state, a message whose `webhook-timestamp` differs from your clock by more than 5 minutes.
 - **[FCP-SEC-023]** Hold at least two active signing secrets per connection, so rotation needs no downtime. (Systems sign with both, space-separated, for up to 7 days while rotating, FCP-SEC-020.)
 - **[FCP-SEC-024]** Rate-limit and log failed verifications.
-- **[FCP-TRG-021]** For events: verify signature and timestamp before acting on the delivery; 401 on failure.
+- **[FCP-TRG-021]** For events: verify signature and timestamp before any other check of §7.4 and before acting on the delivery; 401 on failure, and also when the delivery URL belongs to no connection whose secrets you hold.
+- **[FCP-RES-034]** For heartbeats: 401 on a failed verification, checked before the token; nothing changes.
 
 Algorithm:
 
 1. Read the body as raw bytes before any JSON parsing or re-serialisation.
-2. Find the connection from the endpoint URL (resume URLs and subscription URLs are dedicated per connection, FCP-RES-007, FCP-TRG-010).
+2. Find the connection from the endpoint URL (resume URLs and subscription URLs are dedicated per connection, FCP-RES-007, FCP-TRG-010). No connection → 401, the same answer as a bad signature, so a sender cannot probe which URLs exist.
 3. Missing `webhook-id`, `webhook-timestamp` or `webhook-signature` → 401.
 4. `abs(now - webhook-timestamp) > 300` seconds → 401, no state change.
 5. For each active secret: `key = base64decode(secret without the "whsec_" prefix)`; `expected = base64(HMAC-SHA256(key, webhook-id + "." + webhook-timestamp + "." + raw body))`.
 6. Split `webhook-signature` on spaces; for each entry of the form `v1,<sig>`, compare `<sig>` with each `expected` in constant time. Any match → verified. Entries with other version prefixes are ignored.
 7. No match → 401, log, count towards rate limits.
-8. Only now parse the JSON and continue (dedupe, validate, act).
+8. Only now look at anything else: the token or subscription (410 when it is no longer in use), deduplication, validation, then act (§6.4, §7.4).
 
 ```js
 import { createHmac, timingSafeEqual } from "node:crypto";

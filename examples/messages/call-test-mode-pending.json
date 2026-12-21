@@ -1,0 +1,68 @@
+{
+  "title": "Call: test mode reaching a final outcome through a pending one",
+  "description": "In the flow simulator the host buys a token in test mode and asks for the token_issued path. Because token_issued is a final outcome of the pending outcome awaiting_payment, the system answers 202 awaiting_payment with poll_after_s of 5 and resolves the operation to token_issued within those 5 seconds (FCP-PROF-036). No prompt reaches any phone and no money moves; the first poll, or the resume push, carries token_issued.",
+  "kind": "call",
+  "manifest": "electricity-utility-tanzania",
+  "action": "buy_token",
+  "request": {
+    "from": "host",
+    "method": "POST",
+    "url": "https://api.national-power.example/fcp/actions/buy_token",
+    "headers": {
+      "Authorization": "Bearer <test-mode access token from the stored connection>",
+      "FCP-Version": "2026-12-22",
+      "Content-Type": "application/json",
+      "Accept": "application/json, application/problem+json",
+      "Idempotency-Key": "\"pMYn7Nf5vDw3Pte8YXUuTA\"",
+      "traceparent": "00-54ba245a34cd9f3d6f3a4fe2cc114b19-52c46892fa33f7cf-01"
+    },
+    "body": {
+      "revision": 1,
+      "input": {
+        "meter_number": "14702238815",
+        "amount": {
+          "amount_minor": 2000000,
+          "currency": "TZS"
+        },
+        "payer_phone": "+255700000123"
+      },
+      "context": {
+        "run_id": "sim_Um82",
+        "step_id": "nunua_umeme",
+        "visit": 1,
+        "locale": "sw-TZ",
+        "timezone": "Africa/Dar_es_Salaam",
+        "deadline_ms": 3000,
+        "mode": "test",
+        "test_outcome": "token_issued"
+      },
+      "resume": {
+        "url": "https://hooks.flowbuilder.example/fcp/resume/conn_np09",
+        "token": "rt_T3stQ9zLw2Xb7cVt1MpRsB",
+        "expires_at": "2027-04-14T18:20:00Z"
+      }
+    },
+    "schema": "call-request.schema.json"
+  },
+  "response": {
+    "status": 202,
+    "headers": {
+      "Content-Type": "application/json",
+      "FCP-Version": "2026-12-22"
+    },
+    "body": {
+      "outcome": "awaiting_payment",
+      "output": {
+        "payment_ref": "PAY-TEST-0001",
+        "prompt_expires_at": "2027-04-14T21:12:00+03:00"
+      },
+      "operation": {
+        "id": "op_pay_TEST0001",
+        "status_url": "https://api.national-power.example/fcp/operations/op_pay_TEST0001",
+        "poll_after_s": 5,
+        "expires_at": "2027-04-14T18:20:00Z"
+      }
+    },
+    "schema": "result.schema.json#/$defs/pending"
+  }
+}

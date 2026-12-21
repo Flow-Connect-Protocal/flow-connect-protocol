@@ -42,7 +42,7 @@ Every normative rule has a stable ID such as FCP-CALL-007; cite IDs when you rel
 - [Example manifests](examples/manifests/): nine fictional systems (clinic, two water utilities, prepaid electricity, a lender, a parcel carrier, school fees, a civic registry, retail stock)
 - [Prepaid electricity, Tanzania](examples/manifests/electricity-utility-tanzania/manifest.json): mobile-money purchase that waits for the payer's PIN, outage triggers
 - [Clinic, United Kingdom](examples/manifests/clinic-uk/manifest.json): dependent pickers, choices, Welsh and English
-- [Example messages](examples/messages/): 43 request and response exchanges, from manifest fetches to signed resumes and events
+- [Example messages](examples/messages/): 44 request and response exchanges, from manifest fetches to signed resumes and events
 
 ## Skills for AI coding assistants
 

@@ -2,38 +2,38 @@
   "protocol_version": "2026-12-22",
   "status": "preview",
   "note": "Generated from the requirement lines in spec/2026-12-22/*.md by npm run requirements. Do not edit by hand.",
-  "count": 287,
+  "count": 295,
   "summary": {
     "by_chapter": {
       "02-data-model": 13,
       "03-discover": 17,
       "04-call": 18,
       "05-outcomes-and-errors": 23,
-      "06-resume": 31,
+      "06-resume": 34,
       "07-triggers": 34,
       "08-options": 11,
-      "09-security": 33,
-      "10-reliability": 26,
+      "09-security": 35,
+      "10-reliability": 28,
       "11-versioning-and-extensions": 20,
       "12-conformance": 9,
-      "13-profiles": 35,
+      "13-profiles": 36,
       "14-mcp-binding": 17
     },
     "by_level": {
-      "core": 147,
-      "async": 41,
-      "triggers": 36,
+      "core": 148,
+      "async": 44,
+      "triggers": 38,
       "options": 11,
+      "realtime": 6,
       "conversational": 12,
-      "realtime": 5,
-      "test_mode": 8,
+      "test_mode": 9,
       "worker_pull": 6,
       "http_signatures": 4,
       "mcp_binding": 17
     },
     "by_keyword": {
-      "MUST": 234,
-      "SHOULD": 42,
+      "MUST": 244,
+      "SHOULD": 40,
       "MAY": 11
     }
   },
@@ -132,7 +132,7 @@
       "level": "core",
       "applies_to": "system",
       "keyword": "MUST",
-      "text": "Every action MUST declare the latency class that its synchronous answer meets at the 99th percentile."
+      "text": "Every action MUST declare the latency class within which its final outcome is known at the 99th percentile, measured from receiving the call; for an action that answers with a pending outcome, this is the time until the operation's final outcome, not the time to the HTTP 202 answer."
     },
     {
       "id": "FCP-DISC-013",
@@ -220,7 +220,7 @@
       "level": "core",
       "applies_to": "system",
       "keyword": "MUST",
-      "text": "A detail document served at `href` MUST validate against `action.schema.json`, pass the manifest checks that apply to an action, carry the same `id` and `revision` as its summary, and be served with an `ETag` and `Cache-Control`."
+      "text": "A detail document served at `href` MUST validate against `action.schema.json`, pass the manifest checks that apply to an action, carry the same `id` and `revision` as its summary, and be served, like the manifest, with `Content-Type: application/json`, an `ETag` and a `Cache-Control` header with `max-age`."
     },
     {
       "id": "FCP-DISC-024",
@@ -396,7 +396,7 @@
       "level": "core",
       "applies_to": "host",
       "keyword": "MUST",
-      "text": "A host MUST NOT include any context member other than the core members and the fields the action requests that the host's policy permits it to send."
+      "text": "A host MUST NOT include any context member other than the core members and the fields the action requests that the host's policy permits it to send; `contact.ref` counts as requested whenever the action requests any `contact` field."
     },
     {
       "id": "FCP-CALL-016",
@@ -460,7 +460,7 @@
       "level": "async",
       "applies_to": "system",
       "keyword": "MUST",
-      "text": "An action whose latency class is `deferred` MUST declare a pending outcome."
+      "text": "An action whose latency class is `deferred`, meaning its final outcome can take hours or days ([2.10](02-data-model.md#210-latency-classes)), MUST declare a pending outcome."
     },
     {
       "id": "FCP-OUT-006",
@@ -564,7 +564,7 @@
       "level": "core",
       "applies_to": "system",
       "keyword": "MUST",
-      "text": "`unsupported_version` MUST list `supported_versions`, and `partial_failure` MUST list in `not_undone` every effect that happened and was not undone."
+      "text": "`unsupported_version` MUST list `supported_versions`, `unknown_revision` MUST list in `supported_revisions` every revision of the action that the system serves, and `partial_failure` MUST list in `not_undone` every effect that happened and was not undone."
     },
     {
       "id": "FCP-ERR-004",
@@ -579,8 +579,8 @@
       "chapter": "05-outcomes-and-errors",
       "level": "core",
       "applies_to": "system",
-      "keyword": "SHOULD",
-      "text": "A system SHOULD report an unexpected internal failure as `unavailable` when a retry with the same Idempotency-Key is safe, and as `partial_failure` when an effect may have been partly applied."
+      "keyword": "MUST",
+      "text": "A system MUST report an unexpected internal failure as `unavailable` only when a retry with the same Idempotency-Key is safe because no effect of the request remains, and MUST report it as `partial_failure` when an effect may have been partly applied."
     },
     {
       "id": "FCP-ERR-006",
@@ -588,7 +588,7 @@
       "level": "core",
       "applies_to": "host",
       "keyword": "MUST",
-      "text": "A host MUST handle responses that are not a recognised FCP result or problem as section 5.9 specifies."
+      "text": "A host MUST handle a response that is neither a result (section 5.7) nor a recognised problem body (section 5.9) as the table of section 5.9 specifies."
     },
     {
       "id": "FCP-ERR-007",
@@ -719,6 +719,14 @@
       "text": "A host MUST support polling `status_url` and MUST NOT poll before `poll_after_s`, or the latest `Retry-After`, has elapsed."
     },
     {
+      "id": "FCP-RES-033",
+      "chapter": "06-resume",
+      "level": "async",
+      "applies_to": "host",
+      "keyword": "MUST",
+      "text": "When `GET {status_url}` answers 410 `gone` before the wait has reached its expiry, a host MUST end the wait on the `error` exit with the problem type `gone`."
+    },
+    {
       "id": "FCP-RES-015",
       "chapter": "06-resume",
       "level": "async",
@@ -775,6 +783,14 @@
       "text": "The first final result a host accepts for a wait, by poll or by push, MUST decide the exit; later results MUST NOT change the run."
     },
     {
+      "id": "FCP-RES-032",
+      "chapter": "06-resume",
+      "level": "async",
+      "applies_to": "host",
+      "keyword": "MUST",
+      "text": "A host MUST check every final result it receives for a wait, by poll or by push, in this order: the envelope validates against its schema (`operation-status.schema.json#/$defs/final` for a poll, `resume-request.schema.json#/$defs/final` for a push), the outcome is in the pending outcome's `resolves_to`, and the output validates against that outcome's schema; when a check fails it MUST end the wait on the `error` exit with `undeclared_outcome` for the second check and `invalid_response` for the others, and MUST answer such a push with 400 `invalid_input`."
+    },
+    {
       "id": "FCP-RES-022",
       "chapter": "06-resume",
       "level": "async",
@@ -789,6 +805,14 @@
       "applies_to": "host",
       "keyword": "MUST",
       "text": "A host MUST answer a valid heartbeat with 200 and the expiry it granted, which MUST NOT exceed the host's maximum wait."
+    },
+    {
+      "id": "FCP-RES-034",
+      "chapter": "06-resume",
+      "level": "async",
+      "applies_to": "host",
+      "keyword": "MUST",
+      "text": "A host MUST answer a heartbeat whose signature or timestamp fails verification with 401 `unauthorized`, and one whose token is unknown, expired, cancelled or already used for a final result with 410 `gone`, checking the signature first and changing nothing in either case."
     },
     {
       "id": "FCP-RES-024",
@@ -971,8 +995,8 @@
       "chapter": "07-triggers",
       "level": "triggers",
       "applies_to": "system",
-      "keyword": "SHOULD",
-      "text": "An event's `source` SHOULD be the system's `base_url`."
+      "keyword": "MUST",
+      "text": "An event's `source` MUST be the system's `base_url`, exactly as the manifest gives it."
     },
     {
       "id": "FCP-TRG-016",
@@ -1020,7 +1044,7 @@
       "level": "triggers",
       "applies_to": "host",
       "keyword": "MUST",
-      "text": "A host MUST verify each delivery's signature and timestamp ([9.7](09-security.md#97-signing-system-to-host-messages)) before acting on it, and answer 401 when verification fails."
+      "text": "A host MUST verify each delivery's signature and timestamp ([9.7](09-security.md#97-signing-system-to-host-messages)) before any other check of section 7.4 and before acting on it, and answer 401 when verification fails or the delivery URL belongs to no connection whose secrets it holds."
     },
     {
       "id": "FCP-TRG-022",
@@ -1028,7 +1052,7 @@
       "level": "triggers",
       "applies_to": "host",
       "keyword": "MUST",
-      "text": "A host MUST deduplicate deliveries by event `id` for at least 72 hours, answering a duplicate with 200 and the original acknowledgement and acting on nothing."
+      "text": "A host MUST deduplicate deliveries by the pair of event `source` and `id`, separately for each subscription (for polled events, for each connection and trigger), for at least 72 hours, answering a duplicate of an accepted delivery with 200 and the original acknowledgement and acting on nothing."
     },
     {
       "id": "FCP-TRG-023",
@@ -1044,7 +1068,7 @@
       "level": "triggers",
       "applies_to": "host",
       "keyword": "MUST",
-      "text": "A host MUST answer 410 (`gone`) to deliveries for a subscription it no longer uses."
+      "text": "A host MUST answer 410 (`gone`) to a delivery that passed verification but is for a subscription it no longer uses."
     },
     {
       "id": "FCP-TRG-025",
@@ -1124,7 +1148,7 @@
       "level": "triggers",
       "applies_to": "host",
       "keyword": "MUST",
-      "text": "A host that polls for events MUST apply the checks of section 7.4 to them, except signature verification."
+      "text": "A host that polls for events MUST apply the checks of section 7.4 to them, except signature verification and the subscription check."
     },
     {
       "id": "FCP-OPT-001",
@@ -1244,7 +1268,7 @@
       "level": "core",
       "applies_to": "host",
       "keyword": "MUST",
-      "text": "In live mode a host MUST connect only to port 443."
+      "text": "In live mode a host MUST connect only to port 443, and MUST give systems a `resume.url` or subscription `url` only on port 443."
     },
     {
       "id": "FCP-SEC-005",
@@ -1260,7 +1284,7 @@
       "level": "async",
       "applies_to": "system",
       "keyword": "MUST",
-      "text": "A system MUST apply the egress controls of section 9.3 before sending anything to a host-supplied `resume.url`."
+      "text": "A system MUST apply the egress controls of section 9.3, including port 443 only in live mode, before sending anything to a host-supplied `resume.url`."
     },
     {
       "id": "FCP-SEC-007",
@@ -1268,7 +1292,7 @@
       "level": "triggers",
       "applies_to": "system",
       "keyword": "MUST",
-      "text": "A system MUST apply the egress controls of section 9.3 before sending anything to a host-supplied subscription `url`."
+      "text": "A system MUST apply the egress controls of section 9.3, including port 443 only in live mode, before sending anything to a host-supplied subscription `url`."
     },
     {
       "id": "FCP-SEC-008",
@@ -1407,6 +1431,22 @@
       "text": "A host SHOULD rate-limit and log failed signature verifications."
     },
     {
+      "id": "FCP-SEC-034",
+      "chapter": "09-security",
+      "level": "triggers",
+      "applies_to": "system",
+      "keyword": "MUST",
+      "text": "A system that delivers events MUST meet FCP-SEC-019 and FCP-SEC-020 for the signing secrets it signs them with."
+    },
+    {
+      "id": "FCP-SEC-035",
+      "chapter": "09-security",
+      "level": "triggers",
+      "applies_to": "host",
+      "keyword": "MUST",
+      "text": "A host that receives events MUST meet FCP-SEC-021, FCP-SEC-022 and FCP-SEC-023 for event deliveries, and SHOULD meet FCP-SEC-024."
+    },
+    {
       "id": "FCP-SEC-025",
       "chapter": "09-security",
       "level": "core",
@@ -1484,7 +1524,7 @@
       "level": "core",
       "applies_to": "both",
       "keyword": "MUST",
-      "text": "Both roles MUST assume at-least-once delivery of calls, resumes and events, and receivers MUST deduplicate them by Idempotency-Key, `webhook-id` or event `id`."
+      "text": "Both roles MUST assume at-least-once delivery of calls, resumes and events, and receivers MUST deduplicate them by Idempotency-Key, `webhook-id`, or event `source` and `id`."
     },
     {
       "id": "FCP-REL-002",
@@ -1492,7 +1532,7 @@
       "level": "core",
       "applies_to": "host",
       "keyword": "MUST",
-      "text": "A host MUST send an `Idempotency-Key` header on every call, as a quoted structured-field string of at most 255 characters."
+      "text": "A host MUST send an `Idempotency-Key` header on every call, as a structured-field string ([RFC 9651](https://www.rfc-editor.org/rfc/rfc9651)) holding 1 to 255 characters between its quotes, each a printable ASCII character other than `\"` and `\\`, so that the key needs no escaping."
     },
     {
       "id": "FCP-REL-003",
@@ -1516,7 +1556,7 @@
       "level": "core",
       "applies_to": "system",
       "keyword": "MUST",
-      "text": "For every action that is not read-only, a system MUST store the first complete response (status and body) to each key, with a fingerprint of the request, for at least 24 hours, scoped to the account of the credential."
+      "text": "For every action that is not read-only, a system MUST store the first final response (status and body, as defined in section 10.2) to each key, with a fingerprint of the request, for at least 24 hours, scoped to the account of the credential."
     },
     {
       "id": "FCP-REL-006",
@@ -1559,6 +1599,14 @@
       "text": "A system MAY ignore `Idempotency-Key` on read-only actions."
     },
     {
+      "id": "FCP-REL-027",
+      "chapter": "10-reliability",
+      "level": "core",
+      "applies_to": "system",
+      "keyword": "MUST",
+      "text": "A system MUST NOT store against a key a problem whose `retryable` is `true` or a problem of step 1 of section 4.2, so that a later request with that key and the same fingerprint is processed as if the key had not been seen."
+    },
+    {
       "id": "FCP-REL-011",
       "chapter": "10-reliability",
       "level": "core",
@@ -1597,6 +1645,14 @@
       "applies_to": "host",
       "keyword": "MUST",
       "text": "A host MUST NOT start a retry that cannot complete before the step's deadline."
+    },
+    {
+      "id": "FCP-REL-028",
+      "chapter": "10-reliability",
+      "level": "realtime",
+      "applies_to": "host",
+      "keyword": "MUST",
+      "text": "On a real-time channel, a host MUST make at most 3 attempts of a call in total, the first included, all within the step's deadline."
     },
     {
       "id": "FCP-REL-016",
@@ -1748,7 +1804,7 @@
       "level": "core",
       "applies_to": "system",
       "keyword": "MUST",
-      "text": "A system MUST keep serving a deprecated revision until at least 12 months after the day it first announced the sunset date, and until the sunset date itself if that is later."
+      "text": "A system MUST set the `sunset` date of a deprecated revision at least 12 months after the day it first published the revision as deprecated, MUST NOT move an announced sunset date earlier, and MUST keep serving the revision through its sunset date."
     },
     {
       "id": "FCP-VER-009",
@@ -1756,7 +1812,7 @@
       "level": "core",
       "applies_to": "system",
       "keyword": "MUST",
-      "text": "After the sunset date a system MUST answer calls to the retired revision with `unknown_revision`, listing current revisions in `supported_revisions`."
+      "text": "After the sunset date a system MUST answer calls to the retired revision with `unknown_revision`, listing in `supported_revisions` the revisions of the action it still serves."
     },
     {
       "id": "FCP-VER-010",
@@ -2076,7 +2132,7 @@
       "level": "test_mode",
       "applies_to": "system",
       "keyword": "MUST",
-      "text": "When `context.test_outcome` names an outcome that is enabled for the input, a system MUST answer with that outcome; when it names anything else, the system MUST answer `invalid_input`."
+      "text": "When `context.test_outcome` names an outcome that is enabled for the input, a system MUST answer with that outcome, or, when the outcome is in the `resolves_to` of a pending outcome, as FCP-PROF-036 specifies; when it names anything else, the system MUST answer `invalid_input`."
     },
     {
       "id": "FCP-PROF-021",
@@ -2117,6 +2173,14 @@
       "applies_to": "host",
       "keyword": "MUST",
       "text": "A host MUST NOT let a test-mode event start or wake a live run, nor a live event a test run."
+    },
+    {
+      "id": "FCP-PROF-036",
+      "chapter": "13-profiles",
+      "level": "test_mode",
+      "applies_to": "system",
+      "keyword": "MUST",
+      "text": "When `context.test_outcome` names an outcome that is enabled for the input and listed in the `resolves_to` of a pending outcome, a system MUST answer with that pending outcome and an operation whose `poll_after_s` is at most 10, and MUST give the operation the named final outcome within those seconds, so that the first poll after `poll_after_s`, and any resume push, carries it."
     },
     {
       "id": "FCP-PROF-026",
@@ -2252,7 +2316,7 @@
       "level": "mcp_binding",
       "applies_to": "host",
       "keyword": "MUST",
-      "text": "A gateway MUST remove members marked `x-fcp-secret` or `x-fcp-static` from the `inputSchema` and supply their values from its own configuration of the connection."
+      "text": "A gateway MUST remove from the `inputSchema` every member marked `x-fcp-secret` or `x-fcp-static` and every member referenced by an outcome's `per_item_of` or `enabled_by`, and supply their values from its own configuration of the connection."
     },
     {
       "id": "FCP-MCP-008",

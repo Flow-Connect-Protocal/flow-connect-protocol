@@ -203,7 +203,7 @@
         "en": "Logs a leak. If a repair job already covers the spot, the report is added to it (reported). Otherwise an inspector is sent (under_inspection) and the result of the inspection arrives later."
       },
       "effects": ["writes"],
-      "latency": "interactive",
+      "latency": "deferred",
       "input": {
         "type": "object",
         "required": ["location", "description"],

@@ -13,3 +13,4 @@ First public version, released as a preview: feedback welcome, details may still
 - Security baseline, reliability rules (idempotency, retries, deadlines), versioning and conformance levels.
 - JSON Schemas (2020-12) for every message, and example manifests from several sectors and countries.
 - AI skills so coding assistants can build FCP systems and hosts correctly.
+- Clarified latency, idempotency of retryable problems, sunset timing, signing levels and 12 other points found while writing the AI skills.

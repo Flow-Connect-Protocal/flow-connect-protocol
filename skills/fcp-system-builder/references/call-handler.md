@@ -51,8 +51,8 @@ Ignore members you do not recognise (FCP-VER-013) and unknown values of open voc
 
 1. **Version**: `FCP-Version` missing or unsupported → `unsupported_version` (400) listing every version you support in `supported_versions` (FCP-VER-002, FCP-ERR-003).
 2. **Credentials**: missing, invalid or expired → `unauthorized` (401); valid but not allowed this action (or test-only credentials used live, FCP-PROF-022) → `forbidden` (403).
-3. **Action id**: not served → `unknown_action` (404). **Revision**: known action, revision not served → `unknown_revision` (404), with `supported_revisions` after a sunset (FCP-CALL-007, FCP-VER-009).
-4. **Idempotency-Key**: replay a stored response if there is one (below).
+3. **Action id**: not served → `unknown_action` (404). **Revision**: known action, revision not served → `unknown_revision` (404), listing every revision you serve in `supported_revisions` (FCP-CALL-007, FCP-ERR-003, FCP-VER-009). None of the problems of steps 1 to 3 is stored against the Idempotency-Key (FCP-REL-027).
+4. **Idempotency-Key**: replay a stored final response if there is one (below).
 5. **Input**: validate against the requested revision's input schema with full JSON Schema 2020-12; on failure `invalid_input` (400), ideally with `errors: [{ pointer, detail }]` (FCP-CALL-006, FCP-ERR-004).
 6. **Work**, within `context.deadline_ms` where possible (FCP-CALL-010).
 7. **Answer** with exactly one result or one problem (FCP-CALL-008).
@@ -85,18 +85,18 @@ RFC 9457, `application/problem+json`, body validating against `problem.schema.js
 | `detail`, `instance` | no | This occurrence |
 | `errors` | no | `invalid_input`: `[{ pointer, detail }]` |
 | `supported_versions` | `unsupported_version` | Versions you support |
-| `supported_revisions` | no | `unknown_revision`: current revisions |
+| `supported_revisions` | `unknown_revision` | Every revision of the action you serve (FCP-ERR-003) |
 | `not_undone` | `partial_failure` | `[{ effect, description, ref? }]` |
 
 | Type | Status | Retryable | When |
 |---|---|---|---|
-| `invalid_input` | 400 | no | input fails its schema; non-read action without `Idempotency-Key`; unknown options field; invalid `test_outcome` |
+| `invalid_input` | 400 | no | input fails its schema; non-read action without `Idempotency-Key`; unknown options field; invalid `test_outcome`; a subscription's `filter` or `url` fails its checks |
 | `unsupported_version` | 400 | no | `FCP-Version` missing or unsupported |
 | `unauthorized` | 401 | no | credentials or signature missing, invalid or expired |
 | `forbidden` | 403 | no | valid credentials that may not use this action, or test-only credentials used live |
 | `quota_exceeded` | 403 | no | a contractual quota (day, month, plan) is used up |
 | `unknown_action` | 404 | no | no such action id |
-| `unknown_revision` | 404 | no | action exists, revision does not (e.g. after its sunset) |
+| `unknown_revision` | 404 | no | action exists, revision does not (e.g. after its sunset); `supported_revisions` required |
 | `in_flight` | 409 | yes | the same Idempotency-Key is still being processed |
 | `gone` | 410 | no | operation, subscription or resume token unknown, expired, cancelled or used |
 | `idempotency_mismatch` | 422 | no | key used before with a different request |
@@ -105,7 +105,7 @@ RFC 9457, `application/problem+json`, body validating against `problem.schema.js
 | `unavailable` | 503 | yes | temporary failure; `Retry-After` required |
 
 - `Retry-After` with `rate_limited` and `unavailable` (FCP-ERR-002). Prefer answering 429/503 with `Retry-After` over holding calls past their deadline (FCP-REL-022).
-- Report an unexpected internal failure as `unavailable` when a retry with the same key is safe, and as `partial_failure` when an effect may have been partly applied (FCP-ERR-005).
+- Report an unexpected internal failure as `unavailable` only when a retry with the same key is safe because no effect of the request remains, and as `partial_failure` when an effect may have been partly applied (FCP-ERR-005). `unavailable` is not stored against the key and `partial_failure` is, so getting this wrong can repeat an effect.
 - Never send the host-only types (`invalid_response`, `undeclared_outcome`, `response_too_large`, `effect_unknown`, `destination_blocked`); hosts produce those themselves (Appendix A.3).
 - A missing thing or a business "no" is an outcome, not a problem (Appendix A.4).
 
@@ -119,19 +119,19 @@ Store, for every action that is **not read-only** (effects other than exactly `[
 |---|---|
 | account | The account of the credential (FCP-REL-005) |
 | mode | `live` or `test`, kept apart (FCP-PROF-021) |
-| key | Unquoted value of the structured-field string; at most 255 characters (FCP-REL-002) |
+| key | Unquoted value of the structured-field string: 1 to 255 printable ASCII characters, never `"` or `\` (FCP-REL-002) |
 | fingerprint | Hash over action id, `revision` and `input`; never `context` or `resume` (FCP-REL-006) |
-| state | in flight, or complete |
-| status, body | The first complete response (FCP-REL-005) |
+| state | in flight, or final |
+| status, body | The first final response (FCP-REL-005) |
 | created_at | Keep at least 24 hours (FCP-REL-005) |
 
 Algorithm:
 
 1. No key on a non-read action → `invalid_input` (FCP-REL-009). Read-only actions may ignore the key (FCP-REL-010).
 2. Atomically insert `(account, mode, key)` as in flight with the fingerprint (a unique index makes the insert the lock).
-3. If a row already exists: different fingerprint → `idempotency_mismatch` (422); still in flight → `in_flight` (409); complete → replay the stored status and body; the effect does not happen again (FCP-REL-007, FCP-REL-008).
-4. Do the work. Store the complete response on the row.
-5. Retryable problems (`unavailable`, `rate_limited`) mean "the same request with the same key may succeed later" (Appendix A.1). Do not store them as the final response; delete the in-flight row so the retry runs.
+3. If a row already exists: different fingerprint → `idempotency_mismatch` (422); still in flight → `in_flight` (409); final → replay the stored status and body; the effect does not happen again (FCP-REL-007, FCP-REL-008).
+4. Do the work. If the answer is final, store it on the row: a result (200 or 202), or a problem whose `retryable` is `false` (`invalid_input`, `quota_exceeded`, `partial_failure`…).
+5. If the answer is a retryable problem (`unavailable`, `rate_limited`), delete the in-flight row instead, so a retry with the same key runs as new (FCP-REL-027, Appendix A.1). The problems of steps 1 to 3 of the processing order never reach the store at all.
 
 Fingerprint: any deterministic hash works if you compute it the same way every time, for example SHA-256 over canonical JSON of `{ "action": id, "revision": n, "input": {...} }` with sorted keys (RFC 8785 is one way, informative).
 
@@ -152,6 +152,7 @@ Profile `test_mode` (§13.3), only if you list it:
 - Accept `context.mode: "test"` on every action; a test call has no real-world effect: no money moved, no person contacted, no change visible to live calls (FCP-PROF-018).
 - Validate and answer exactly as in live mode, with outputs of the same shape (FCP-PROF-019).
 - `context.test_outcome` naming an outcome enabled for the input → answer with that outcome; anything else → `invalid_input` (FCP-PROF-020).
+- When that outcome is in the `resolves_to` of a pending outcome, answer 202 with the pending outcome and an operation whose `poll_after_s` is at most 10, and make the named final outcome the operation's result within those seconds, on the next poll and on any resume push (FCP-PROF-036). This is how a host tests both halves of a pending action without a real payer or reviewer. The repository's `examples/messages/call-test-mode-pending.json` shows the call.
 - Keep test idempotency records apart from live ones (FCP-PROF-021).
 - Test-only credentials are allowed; answer `forbidden` when they are used live (FCP-PROF-022). Auth type `none` is for test mode only (FCP-SEC-010).
 

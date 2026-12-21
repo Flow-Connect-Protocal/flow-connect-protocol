@@ -56,7 +56,7 @@ traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
 A system processes a call in this order:
 
 1. Check `FCP-Version` (`unsupported_version`), credentials (`unauthorized`, `forbidden`), the action id (`unknown_action`) and the revision (`unknown_revision`).
-2. Check `Idempotency-Key` and replay a stored response if there is one ([10.2](10-reliability.md#102-idempotency)).
+2. Check `Idempotency-Key` and replay a stored response if there is one. Only final responses are stored; the problems of step 1 never are ([10.2](10-reliability.md#102-idempotency)).
 3. Validate `input` against the revision's input schema (`invalid_input`).
 4. Do the work, within `context.deadline_ms` where possible.
 5. Answer with one result or one problem.
@@ -90,7 +90,7 @@ The core context is the same for every action and every host. It carries no chan
 | `deadline_ms` | integer | Milliseconds left, when the request is sent, before the host stops waiting. |
 | `mode` | `live` or `test` | `test` only for systems with the `test_mode` profile ([13.3](13-profiles.md#133-test_mode)). |
 
-Anything more is requested by the action, with a reason, in its `context` list. Profiles define the requestable fields; the conversational profile defines `channel`, `contact.ref`, `contact.phone` and `contact.name` ([13.1](13-profiles.md#131-conversational)).
+Anything more is requested by the action, with a reason, in its `context` list. Profiles define the requestable fields; the conversational profile defines `channel`, `contact.ref`, `contact.phone` and `contact.name` ([13.1](13-profiles.md#131-conversational)). `contact.ref` is part of every `contact` object the host sends: an action that requests `contact.phone` or `contact.name` receives `contact.ref` with it ([FCP-PROF-004](13-profiles.md#131-conversational)), and that is not an extra field.
 
 ```json
 "context": [
@@ -106,7 +106,7 @@ Anything more is requested by the action, with a reason, in its `context` list. 
 - **[FCP-CALL-012]** _(host · core)_ `visit` MUST be 1 on a run's first entry into a step and MUST increase by one on every later entry into the same step in the same run.
 - **[FCP-CALL-013]** _(host · core)_ `run_id` and `step_id` MUST be opaque identifiers that contain no personal data and no secrets.
 - **[FCP-CALL-014]** _(host · core)_ `deadline_ms` MUST be the time left, when the request is sent, before the host stops waiting for this call.
-- **[FCP-CALL-015]** _(host · core)_ A host MUST NOT include any context member other than the core members and the fields the action requests that the host's policy permits it to send.
+- **[FCP-CALL-015]** _(host · core)_ A host MUST NOT include any context member other than the core members and the fields the action requests that the host's policy permits it to send; `contact.ref` counts as requested whenever the action requests any `contact` field.
 - **[FCP-CALL-016]** _(system · core)_ An action that needs context beyond the core members MUST request each field in its `context` list with a `purpose`, and MUST mark it `required` only if the action cannot run without it.
 - **[FCP-CALL-017]** _(system · core)_ A system MUST NOT fail a call because a requested field that is not marked `required` is absent.
 - **[FCP-CALL-018]** _(host · core)_ A host MUST NOT offer an action for use in a flow when it cannot send a context field that the action marks `required`.

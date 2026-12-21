@@ -195,8 +195,8 @@ function checkEmbeddedSchema(where, schema, { input = false } = {}) {
       const frag = node.$ref.slice(DEFS_ID.length + 1);
       if (!getPointer(schemas["defs.schema.json"], frag).found) fail(at, `$ref target does not exist: ${node.$ref}`);
     }
-    if ("x-fcp-secret" in node && typeof node["x-fcp-secret"] !== "boolean") fail(at, "x-fcp-secret must be a boolean");
-    if ("x-fcp-static" in node && typeof node["x-fcp-static"] !== "boolean") fail(at, "x-fcp-static must be a boolean");
+    if ("x-fcp-secret" in node && node["x-fcp-secret"] !== true) fail(at, "x-fcp-secret must be true (leave it out otherwise)");
+    if ("x-fcp-static" in node && node["x-fcp-static"] !== true) fail(at, "x-fcp-static must be true (leave it out otherwise)");
     if ("x-fcp-sensitive" in node && !["redact", "last4"].includes(node["x-fcp-sensitive"])) fail(at, "x-fcp-sensitive must be redact or last4");
     if ("x-fcp-short-title" in node) {
       const st = node["x-fcp-short-title"];
@@ -563,8 +563,16 @@ function checkExchange(file) {
     }
     case "call": {
       checkCallLike(where, ex, m, action, req.body);
+      // Test mode (FCP-PROF-020, FCP-PROF-036): the answer follows test_outcome; a final
+      // outcome of a pending outcome is reached through that pending outcome.
+      const testOutcome = req.body.context && req.body.context.mode === "test" ? req.body.context.test_outcome : undefined;
+      const testPending = testOutcome
+        ? action.outcomes.find((o) => o.class === "pending" && (o.name === testOutcome || o.resolves_to.includes(testOutcome)))
+        : undefined;
       if (res.status === 200) {
         if (res.schema !== "result.schema.json#/$defs/sync") fail(where, "HTTP 200 results use result.schema.json#/$defs/sync");
+        if (testOutcome && testPending) fail(where, `test_outcome ${testOutcome} must be answered with HTTP 202 and the pending outcome ${testPending.name} (FCP-PROF-036)`);
+        else if (testOutcome && res.body.outcome !== testOutcome) fail(where, `a test-mode call answers with the outcome test_outcome names (${testOutcome}) (FCP-PROF-020)`);
         const o = checkOutputForOutcome(`${where} response`, action, res.body, { allowPending: false });
         if (o && o.per_item_of) {
           const items = getPointer(req.body.input, o.per_item_of);
@@ -580,6 +588,13 @@ function checkExchange(file) {
         if (res.schema !== "result.schema.json#/$defs/pending") fail(where, "HTTP 202 results use result.schema.json#/$defs/pending");
         checkOutputForOutcome(`${where} response`, action, res.body, { allowPending: "only" });
         if (originOf(res.body.operation.status_url) !== originOf(m.base_url)) fail(where, "status_url must share the origin of base_url");
+        if (testOutcome) {
+          if (!testPending) fail(where, `test_outcome ${testOutcome} is not pending and is not in any resolves_to: answer it with HTTP 200 (FCP-PROF-020)`);
+          else if (res.body.outcome !== testPending.name) fail(where, `test_outcome ${testOutcome} must be answered with the pending outcome ${testPending.name} (FCP-PROF-036)`);
+          else if (testOutcome !== testPending.name && res.body.operation.poll_after_s > 10) {
+            fail(where, "an operation that resolves to test_outcome needs poll_after_s of at most 10 (FCP-PROF-036)");
+          }
+        }
       } else if (isProblem) {
         const name = checkProblemResponse(`${where} response`, res);
         if (name === "unsupported_version" && headerValue(req.headers, "FCP-Version") === PROTOCOL_VERSION) {
@@ -696,7 +711,7 @@ function checkEvent(where, m, ev) {
   const subject = getPointer(ev.data, t.subject);
   if (!subject.found || String(subject.value) !== ev.subject) fail(where, `subject must equal the value at ${t.subject}`);
   else ok();
-  if (ev.source !== m.base_url) warn(where, "source SHOULD be the system's base_url");
+  if (ev.source !== m.base_url) fail(where, "source must be the system's base_url (FCP-TRG-015)");
 }
 
 if (existsSync(MESSAGE_DIR)) {

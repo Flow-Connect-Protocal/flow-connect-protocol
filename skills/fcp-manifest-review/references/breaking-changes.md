@@ -39,9 +39,9 @@ Judge these and explain your reasoning in the finding:
 
 - Revision numbers increase and are never reused for a different declaration (FCP-VER-006).
 - The old revision stays in the manifest with `deprecated: true` and a `sunset` date (M13), and names its successor in `replaced_by` (FCP-VER-007).
-- Serve it until at least 12 months after first announcing the sunset date, and until the sunset date if that is later (FCP-VER-008). After the sunset date, answer `unknown_revision` with `supported_revisions` (FCP-VER-009). Read together: set the sunset at least 12 months after you announce it. The two rules conflict when a sunset is set sooner; report that as a blocker on the sunset date, not on the spec.
-- Never move a sunset earlier once announced.
-- Removing a revision before its sunset: blocker (FCP-VER-008).
+- The sunset date is at least 12 months after the day the revision is first published as deprecated, and the revision is served through the sunset date (FCP-VER-008). After it, calls get `unknown_revision` listing the revisions still served in `supported_revisions` (FCP-VER-009), and the revision may leave the manifest. A sunset set sooner: blocker on the sunset date.
+- An announced sunset date may move later, never earlier (FCP-VER-008). Moved earlier: blocker.
+- Removing a revision on or before its sunset date: blocker (FCP-VER-008).
 - A new revision with no breaking change against the previous one: nit (unneeded churn for authors, who must upgrade steps by hand, FCP-VER-012).
 
 ## Manifest-level changes

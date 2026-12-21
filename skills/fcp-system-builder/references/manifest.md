@@ -11,7 +11,7 @@ Rules from chapters 2, 3, 9 and 11 of FCP `2026-12-22`, for the system side. Sec
 - [Context requests](#context-requests)
 - [Examples](#examples)
 - [Size and the action index](#size-and-the-action-index)
-- [Latency for actions with a pending outcome](#latency-for-actions-with-a-pending-outcome)
+- [Latency classes](#latency-classes)
 - [Versioning](#versioning)
 - [Extensions](#extensions)
 - [Manifest checks M1 to M14](#manifest-checks-m1-to-m14)
@@ -67,7 +67,7 @@ Rules from chapters 2, 3, 9 and 11 of FCP `2026-12-22`, for the system side. Sec
 | `revision` | yes | Integer ≥ 1; `id` + `revision` unique in the manifest (M13). |
 | `title`, `description` | `title` | Language maps, shown in the host's step picker. |
 | `effects` | yes | `reads`, `writes`, `money`, `notifies_person`, `shares_data`, `irreversible`, or reverse-DNS extension effects (§2.9). Truthful (FCP-SEC-029). |
-| `latency` | yes | `instant`, `interactive`, `slow`, `deferred` (§2.10, FCP-DISC-012). |
+| `latency` | yes | `instant`, `interactive`, `slow`, `deferred`: how long until the final outcome is known, at p99 (§2.10, FCP-DISC-012; see [Latency classes](#latency-classes)). |
 | `input` | yes | Input-subset schema, root `type: object` (M6, M7). |
 | `outcomes` | yes | §5.2; at least one (M9). |
 | `examples` | yes | `{ title?, input, outcome, item?, output }`; at least one (M12). |
@@ -88,7 +88,7 @@ The core context (`run_id`, `step_id`, `visit`, `locale`, `timezone`, `deadline_
 ```
 
 - Request each extra field with a `purpose`; mark it `required` only if the action cannot run without it (FCP-CALL-016). Never fail a call because a field that is not `required` is missing (FCP-CALL-017). Hosts that cannot send a `required` field do not offer the action (FCP-CALL-018).
-- The `conversational` profile defines `channel` (`sms`, `ussd`, `voice`, `chat`, `email`, `web`, `app`, `other`), `contact.ref` (opaque, pairwise per connection), `contact.phone` (E.164) and `contact.name`. Requesting any of them means listing `conversational` in `capabilities` (FCP-PROF-001). Prefer `contact.ref` when you only need to recognise a returning person (FCP-PROF-006).
+- The `conversational` profile defines `channel` (`sms`, `ussd`, `voice`, `chat`, `email`, `web`, `app`, `other`), `contact.ref` (opaque, pairwise per connection), `contact.phone` (E.164) and `contact.name`. Requesting any of them means listing `conversational` in `capabilities` (FCP-PROF-001). Prefer `contact.ref` when you only need to recognise a returning person (FCP-PROF-006). `contact` travels as one object that always includes `ref`: requesting `contact.phone` or `contact.name` also brings `contact.ref` (FCP-CALL-015, FCP-PROF-004).
 - Data that the action works on (a payer's phone number, an account number) is an **input**, not context.
 
 ## Examples
@@ -100,12 +100,21 @@ The core context (`run_id`, `step_id`, `visit`, `locale`, `timezone`, `deadline_
 ## Size and the action index
 
 - A manifest is at most 1 MiB (1,048,576 bytes). Above that, list actions as **summaries**: `id`, `revision`, `title`, optional `description`, `effects`, `latency`, `deprecated`, `sunset`, and `href` (FCP-DISC-022, §3.3).
-- Each `href` is on the origin of `base_url` (M14, FCP-SEC-015). The detail document validates against `action.schema.json`, passes the action checks, carries the same `id` and `revision` as its summary, and is served with an `ETag` and `Cache-Control` (FCP-DISC-023).
+- Each `href` is on the origin of `base_url` (M14, FCP-SEC-015). The detail document validates against `action.schema.json`, passes the action checks, carries the same `id` and `revision` as its summary, and is served like the manifest, with `Content-Type: application/json`, an `ETag` and `Cache-Control` with `max-age` (FCP-DISC-023).
 - Hosts fetch the detail before rendering the step and treat it as part of the manifest (FCP-DISC-024).
 
-## Latency for actions with a pending outcome
+## Latency classes
 
-FCP-DISC-012 says the class is what the *synchronous answer* meets at p99, and §2.10 says that for an action with a pending outcome the synchronous answer is the pending result. Yet `deferred` ("hours to days") must declare a pending outcome (FCP-OUT-005), and real-time hosts refuse `slow` or `deferred` actions only when they lack a pending outcome (FCP-PROF-015). The example manifests use `slow` (prepaid electricity purchase) and `deferred` (loan underwriting, resident consent) for work that finishes later, and `interactive` for a leak report that waits days for an inspection. Until the spec settles this, a defensible choice: describe how long the final outcome takes (`slow` for seconds to minutes, `deferred` for hours to days), always declare the pending outcome, and return the 202 within `deadline_ms` (FCP-RES-003) and within 3 s if you claim `realtime` (FCP-PROF-014). Note the choice in your docs.
+The class is the time, at p99 from receiving the call, until the **final outcome** is known (§2.10, FCP-DISC-012). For an action that answers at once, that is the 200 answer. For an action with a pending outcome, it is the operation's final outcome, not the 202.
+
+| Class | Final outcome within (p99) | Typical action |
+|---|---|---|
+| `instant` | under 1 s | a balance or meter lookup |
+| `interactive` | under 5 s | a booking that answers at once |
+| `slow` | seconds to minutes | a prepaid electricity purchase that waits for the payer's PIN |
+| `deferred` | hours to days; must declare a pending outcome (FCP-OUT-005) | loan underwriting, resident consent, a leak report waiting for an inspection |
+
+The synchronous answer is a separate limit: every answer, the 202 with a pending result included, comes within `context.deadline_ms` (FCP-CALL-010, FCP-RES-003), and within 3 s if you claim `realtime` (FCP-PROF-014). Real-time hosts offer `slow` and `deferred` actions only when they have a pending outcome (FCP-PROF-015). Slowing the class is a breaking change (§11.2).
 
 ## Versioning
 
@@ -130,8 +139,8 @@ Lifecycle:
 
 - Revision numbers increase and are never reused for a different declaration (FCP-VER-006).
 - A deprecated revision carries `sunset` (M13) and should name `replaced_by` (FCP-VER-007).
-- Keep serving it until at least 12 months after you first announced the sunset date, and until the sunset date if that is later (FCP-VER-008). Because calls after the sunset date get `unknown_revision` (FCP-VER-009), set the sunset at least 12 months after you announce it.
-- After the sunset, answer `unknown_revision` (404) listing current revisions in `supported_revisions` (FCP-VER-009).
+- Set `sunset` at least 12 months after the day you first publish the revision as deprecated; never move an announced sunset earlier (moving it later is fine); keep serving the revision through the sunset date (FCP-VER-008).
+- After the sunset, answer `unknown_revision` (404) listing the revisions you still serve in `supported_revisions` (FCP-VER-009); the revision can then leave the manifest.
 - Protocol versions: after a new FCP version is published, keep supporting the previous one for at least 12 months (FCP-VER-004).
 
 ## Extensions
@@ -150,8 +159,8 @@ Lifecycle:
 | M4 | `base_url` is absolute https, no query, no fragment, no trailing slash. |
 | M5 | Every language map contains the default language; its keys are listed in `languages`. |
 | M6 | Every `input`, `output` and `payload` schema has root `"type": "object"`; every `$ref` is local or into the FCP shared definitions. |
-| M7 | Every `input` and `filter` schema uses only the input subset. |
-| M8 | `x-fcp-*` keywords only where allowed, with valid values; every `x-fcp-short-title` at most 20 characters in every language. |
+| M7 | Every `input` and `filter` schema uses only the input subset: no `$schema` or `$id`, and every `oneOf` branch is a labelled constant. |
+| M8 | `x-fcp-*` keywords only where allowed, with valid values (`x-fcp-secret` and `x-fcp-static` only as `true`); every `x-fcp-short-title` at most 20 characters in every language. |
 | M9 | At least one outcome per action; names unique; none named `error` or `timeout`; each has `name`, `class`, `title`, `output`. |
 | M10 | `per_item_of` points into the input to an array of strings or of objects with a string `id`, never on a pending outcome; `enabled_by` points into the input to a boolean. |
 | M11 | `connection_test` names a current action with effects exactly `["reads"]` and no required input. |

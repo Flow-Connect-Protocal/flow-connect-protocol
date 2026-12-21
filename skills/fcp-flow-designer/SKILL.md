@@ -45,7 +45,7 @@ Hybrid rules:
 ## 2. Pick actions that fit the channel
 
 - Read the action's effects, latency and requested context before using it; the builder shows them (FCP-CONF-009).
-- Latency classes (§2.10): `instant` (under 1 s) suits USSD and voice; `interactive` (under 5 s) suits chat and SMS, and USSD with care; `slow` and `deferred` actions only work there with a pending outcome, and builders refuse them on real-time channels otherwise (FCP-PROF-015). On real-time channels the whole step, retries included, gets at most 5 seconds (FCP-PROF-016).
+- Latency classes (§2.10) say how long until the final outcome is known: `instant` (under 1 s) suits USSD and voice; `interactive` (under 5 s) suits chat and SMS, and USSD with care; `slow` (seconds to minutes, such as a payer approving a payment) and `deferred` (hours to days, such as an inspection) only work there with a pending outcome, and builders refuse them on real-time channels otherwise (FCP-PROF-015). The pending answer itself still comes within the step's deadline, so the person hears "we will text you" at once. On real-time channels the whole step, at most 3 attempts included, gets at most 5 seconds (FCP-PROF-016, FCP-REL-028).
 - Actions with effects `money` or `irreversible` need explicit confirmation by you or an administrator before publishing (FCP-SEC-028). In the conversation, confirm with the person first too ("Pay TZS 20,000 for meter 1470…815? 1 Yes 2 No").
 - Each flow version pins the action revision it was built with (FCP-VER-010). The builder warns you when a revision is deprecated (FCP-VER-011); upgrading shows what changed and requires new outcomes wired (FCP-VER-012).
 
@@ -94,7 +94,7 @@ An FCP step's exits are its effective outcomes plus `error` and `timeout` (FCP-O
 ## 7. Test before publishing
 
 - Simulate every step offline from the action's examples: the builder can play each outcome without calling the system (FCP-CONF-008).
-- If the system lists `test_mode`, run the flow in test mode: no money moves and nobody is contacted (FCP-PROF-018). Force each outcome with `test_outcome` where the builder offers it (FCP-PROF-020), and test trigger paths with test subscriptions (FCP-PROF-024).
+- If the system lists `test_mode`, run the flow in test mode: no money moves and nobody is contacted (FCP-PROF-018). Force each outcome with `test_outcome` where the builder offers it (FCP-PROF-020); for a pending action, naming one of its final outcomes gives the pending answer first and that final outcome within 10 seconds, so the whole wait can be tested (FCP-PROF-036). Test trigger paths with test subscriptions (FCP-PROF-024).
 - Walk every exit, including `error`, `timeout`, the pending wait's expiry, and each optional outcome you left to the flow-level handler.
 - Check the message length and wording on the real channel: USSD screens, WhatsApp's three buttons and ten list rows, SMS segments, IVR prompts. Use short titles where the builder shows them (FCP-DISC-010).
 

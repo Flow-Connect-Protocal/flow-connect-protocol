@@ -106,6 +106,6 @@ Reporting an outage (`report_outage`): ask for the area code (a list of the pers
 
 - Simulate each exit offline from the manifest's examples: there is one example per `buy_token` outcome, including `token_issued` and `payment_expired` (FCP-CONF-008, FCP-DISC-025).
 - The system lists `test_mode`: run the flow in test mode (no payment prompt is sent, FCP-PROF-018) and force synchronous outcomes such as `amount_too_low` and `invalid_meter` with `test_outcome` (FCP-PROF-020).
-- How to force the *final* outcome of a pending action in test mode is not spelled out by the spec; rely on the offline simulation for `token_issued`, `payment_failed` and `payment_expired`, or ask the system's operator.
+- Force the *final* outcome of the pending payment with `test_outcome` too: `"test_outcome": "payment_failed"` gets `awaiting_payment` at once, with `poll_after_s` of at most 10, and then `payment_failed` on the next poll or resume push, so the flow's wait and its SMS paths run end to end (FCP-PROF-036). The example exchange `call-test-mode-pending.json` does this for `token_issued`.
 - Test outage flows with a test subscription (FCP-PROF-024); test events never start live runs (FCP-PROF-025).
 - Walk the USSD screens on a real handset: screen length, session timeout, and that the payment prompt arrives after the session ends.

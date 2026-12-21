@@ -52,7 +52,7 @@
           }
         },
         "test_outcome": {
-          "description": "test_mode profile: asks the system to produce this declared outcome.",
+          "description": "test_mode profile: asks the system to produce this declared outcome. For an outcome in the resolves_to of a pending outcome, the system answers with the pending outcome and resolves the operation to this outcome within poll_after_s (at most 10 s).",
           "$ref": "defs.schema.json#/$defs/identifier"
         },
         "ext": { "$ref": "defs.schema.json#/$defs/extensionData" }

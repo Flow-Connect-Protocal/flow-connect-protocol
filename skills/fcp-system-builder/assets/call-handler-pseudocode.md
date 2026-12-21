@@ -26,15 +26,16 @@ handle_call(http, action_id):
         return problem("unknown_action")                                                    # FCP-CALL-007
     decl = action.revision(body.revision)
     if decl is none:
-        return problem("unknown_revision", supported_revisions = action.served_revisions()) # FCP-CALL-007, FCP-VER-009
+        return problem("unknown_revision", supported_revisions = action.served_revisions()) # FCP-CALL-007, FCP-ERR-003
     if not account.may_use(action) or (account.test_only and body.context.mode == "live"):
         return problem("forbidden")                                                         # FCP-PROF-022
     mode = body.context.mode                            # "live" or "test" (test only if you list test_mode)
+    # nothing above touches the idempotency store: step-1 problems are never stored (FCP-REL-027)
 
     # 2. Idempotency, for every action that is not read-only
     slot = none
     if decl.effects != ["reads"]:
-        key = parse_sf_string(http.header("Idempotency-Key"))      # '"abc"' -> 'abc', at most 255 chars
+        key = parse_sf_string(http.header("Idempotency-Key"))      # '"abc"' -> 'abc': 1-255 printable ASCII, no '"' or '\' (FCP-REL-002)
         if key is none:
             return problem("invalid_input", detail = "Idempotency-Key is required")         # FCP-REL-009
         fp = sha256(canonical_json({ action: action_id, revision: body.revision, input: body.input }))  # not context, not resume (FCP-REL-006)
@@ -52,11 +53,10 @@ handle_call(http, action_id):
     # 4. Work (your business code), within body.context.deadline_ms where possible (FCP-CALL-010)
     try:
         r = decl.run(account, body.input, body.context, body.resume)   # returns { outcome, output, item? } or { outcome, output, operation }
-    catch TemporaryFailure:                                             # nothing happened; a retry with the same key is safe
-        release(slot)                                                   # do not store a retryable answer
-        return problem("unavailable", retry_after = 2)                  # FCP-ERR-002, FCP-ERR-005
-    catch PartlyApplied as e:
-        return finish(slot, problem("partial_failure", not_undone = e.effects))   # FCP-ERR-003
+    catch TemporaryFailure:                                             # nothing of the request remains; a retry with the same key is safe
+        return finish(slot, problem("unavailable", retry_after = 2))    # FCP-ERR-002, FCP-ERR-005; finish releases the key
+    catch PartlyApplied as e:                                           # or any failure after an effect may have started
+        return finish(slot, problem("partial_failure", not_undone = e.effects))   # FCP-ERR-003, FCP-ERR-005; stored
 
     # 5. One answer (FCP-CALL-008)
     outcome = decl.outcome(r.outcome)
@@ -69,7 +69,11 @@ handle_call(http, action_id):
     return finish(slot, json(200, { outcome: r.outcome, output: r.output, item: r.item if present }))
 
 finish(slot, response):
-    if slot is not none: slot.complete(response.status, response.body)  # keep at least 24 hours (FCP-REL-005)
+    if slot is none: return response
+    if response is a problem and response.body.retryable:
+        slot.release()                                                  # never store a retryable problem (FCP-REL-027)
+    else:
+        slot.complete(response.status, response.body)                   # the first final response, kept at least 24 hours (FCP-REL-005)
     return response
 
 problem(name, retry_after = none, **members):
@@ -87,5 +91,6 @@ Notes:
 
 - `output` must serialise as a JSON object, `{}` when empty, never `[]`.
 - Run `assert`s in tests and, ideally, in production before sending: a host takes its `error` exit on any invalid result and never retries it (FCP-OUT-013).
-- Catch every unexpected exception on these routes and answer with a problem, never with a framework error page (FCP-ERR-001).
+- Catch every unexpected exception on these routes and answer with a problem, never with a framework error page (FCP-ERR-001): `unavailable` only when you know no effect of the request remains, otherwise `partial_failure` (FCP-ERR-005).
+- Under `test_mode`, a `context.test_outcome` that names a final outcome of a pending action is answered with the pending outcome, `poll_after_s` of at most 10, and that final outcome on the next poll or resume push (FCP-PROF-036).
 - `decl.run` maps your domain results to outcome names. Write that mapping as plain code from data and rules; never from free text.

@@ -45,7 +45,7 @@ Core IDs at a glance: FCP-DISC-001, 002, 003, 004, 005, 007, 008, 009, 013, 020,
 - [ ] **FCP-CALL-012** `visit` MUST be 1 on a run's first entry into a step and MUST increase by one on every later entry into the same step in the same run.
 - [ ] **FCP-CALL-013** `run_id` and `step_id` MUST be opaque identifiers that contain no personal data and no secrets.
 - [ ] **FCP-CALL-014** `deadline_ms` MUST be the time left, when the request is sent, before the host stops waiting for this call.
-- [ ] **FCP-CALL-015** A host MUST NOT include any context member other than the core members and the fields the action requests that the host's policy permits it to send.
+- [ ] **FCP-CALL-015** A host MUST NOT include any context member other than the core members and the fields the action requests that the host's policy permits it to send; `contact.ref` counts as requested whenever the action requests any `contact` field.
 - [ ] **FCP-CALL-018** A host MUST NOT offer an action for use in a flow when it cannot send a context field that the action marks `required`.
 
 ### Outcomes and errors (chapter 5)
@@ -58,7 +58,7 @@ Core IDs at a glance: FCP-DISC-001, 002, 003, 004, 005, 007, 008, 009, 013, 020,
 - [ ] **FCP-OUT-013** A host MUST NOT guess an exit: a result that fails a check MUST take the `error` exit with `undeclared_outcome` or `invalid_response`, and MUST NOT be retried.
 - [ ] **FCP-OUT-014** A host MUST map output members into flow variables only through JSON Pointers ([RFC 6901](https://www.rfc-editor.org/rfc/rfc6901)) into the validated output.
 - [ ] **FCP-OUT-015** On the `error` exit a host MUST make the problem type's short name available to the flow, and on the `timeout` exit of an action that is not read-only it MUST indicate that the effect may have happened.
-- [ ] **FCP-ERR-006** A host MUST handle responses that are not a recognised FCP result or problem as section 5.9 specifies.
+- [ ] **FCP-ERR-006** A host MUST handle a response that is neither a result (section 5.7) nor a recognised problem body (section 5.9) as the table of section 5.9 specifies.
 - [ ] **FCP-ERR-008** A host MUST expose host-side problem types only on the `error` exit and MUST NOT send them to a system.
 
 ### Security (chapter 9)
@@ -66,7 +66,7 @@ Core IDs at a glance: FCP-DISC-001, 002, 003, 004, 005, 007, 008, 009, 013, 020,
 - [ ] **FCP-SEC-001** Every FCP request and delivery MUST use HTTPS with TLS 1.2 or later and certificate validation, and plaintext HTTP MUST NOT be used.
 - [ ] **FCP-SEC-002** A host MUST send every outbound FCP request (manifest, detail document, call, options, status, cancel, subscription, OAuth token) through egress controls that resolve every A and AAAA record of the destination and refuse the request if any resolved address, after canonicalising IPv4-mapped, IPv4-compatible and NAT64 forms, falls in a blocked range of section 9.3.
 - [ ] **FCP-SEC-003** A host MUST connect only to an address it validated, without a second name lookup, and MUST NOT follow HTTP redirects.
-- [ ] **FCP-SEC-004** In live mode a host MUST connect only to port 443.
+- [ ] **FCP-SEC-004** In live mode a host MUST connect only to port 443, and MUST give systems a `resume.url` or subscription `url` only on port 443.
 - [ ] **FCP-SEC-005** A host MUST refuse to create a connection whose manifest or `base_url` fails egress controls, and MUST report a call refused by egress controls as `destination_blocked` on the `error` exit.
 - [ ] **FCP-SEC-008** For `api_key`, a host MUST send the key only in the declared header, preceded by `prefix` when one is declared.
 - [ ] **FCP-SEC-009** For `oauth2_client_credentials`, a host MUST obtain access tokens from `token_url` with the client credentials grant and the declared scopes, MUST cache each token until shortly before it expires, and MUST use it only with the system whose manifest declared that `token_url`.
@@ -83,8 +83,8 @@ Core IDs at a glance: FCP-DISC-001, 002, 003, 004, 005, 007, 008, 009, 013, 020,
 
 ### Reliability (chapter 10)
 
-- [ ] **FCP-REL-001** Both roles MUST assume at-least-once delivery of calls, resumes and events, and receivers MUST deduplicate them by Idempotency-Key, `webhook-id` or event `id`.
-- [ ] **FCP-REL-002** A host MUST send an `Idempotency-Key` header on every call, as a quoted structured-field string of at most 255 characters.
+- [ ] **FCP-REL-001** Both roles MUST assume at-least-once delivery of calls, resumes and events, and receivers MUST deduplicate them by Idempotency-Key, `webhook-id`, or event `source` and `id`.
+- [ ] **FCP-REL-002** A host MUST send an `Idempotency-Key` header on every call, as a structured-field string ([RFC 9651](https://www.rfc-editor.org/rfc/rfc9651)) holding 1 to 255 characters between its quotes, each a printable ASCII character other than `"` and `\`, so that the key needs no escaping.
 - [ ] **FCP-REL-003** The key MUST be derived deterministically from the connection, `run_id`, `step_id` and `visit`, so that it is identical for every attempt of one visit and different for every other visit.
 - [ ] **FCP-REL-004** The key MUST NOT contain or reveal secrets or personal data.
 - [ ] **FCP-REL-011** A host MUST retry only transport failures and problems whose `retryable` is `true`, and MUST NOT retry a call that returned a declared outcome.
@@ -118,7 +118,7 @@ Core IDs at a glance: FCP-DISC-001, 002, 003, 004, 005, 007, 008, 009, 013, 020,
 - [ ] **FCP-CONF-006** A host that does not implement `options` MUST let authors enter values for fields marked `x-fcp-options` by hand, validated against the field's schema.
 - [ ] **FCP-CONF-007** A host MUST NOT create a connection to a system whose manifest sets `http_signatures.required` to `true` unless the host implements the `http_signatures` profile.
 
-## Level `async`: host MUST (13)
+## Level `async`: host MUST (16)
 
 
 ### Resume (chapter 6)
@@ -127,9 +127,12 @@ Core IDs at a glance: FCP-DISC-001, 002, 003, 004, 005, 007, 008, 009, 013, 020,
 - [ ] **FCP-RES-006** A host MUST mint a new resume token for every wait, with at least 128 bits of entropy, bound to the tenant, connection, run, step and visit, valid for one final result only, expiring with the wait, and never accepted as a credential for anything else.
 - [ ] **FCP-RES-007** `resume.url` MUST be an https endpoint of the host dedicated to the connection.
 - [ ] **FCP-RES-014** A host MUST support polling `status_url` and MUST NOT poll before `poll_after_s`, or the latest `Retry-After`, has elapsed.
+- [ ] **FCP-RES-033** When `GET {status_url}` answers 410 `gone` before the wait has reached its expiry, a host MUST end the wait on the `error` exit with the problem type `gone`.
 - [ ] **FCP-RES-020** A host MUST accept resume POSTs at `resume.url` and answer them as the table of section 6.4 specifies.
 - [ ] **FCP-RES-021** The first final result a host accepts for a wait, by poll or by push, MUST decide the exit; later results MUST NOT change the run.
+- [ ] **FCP-RES-032** A host MUST check every final result it receives for a wait, by poll or by push, in this order: the envelope validates against its schema (`operation-status.schema.json#/$defs/final` for a poll, `resume-request.schema.json#/$defs/final` for a push), the outcome is in the pending outcome's `resolves_to`, and the output validates against that outcome's schema; when a check fails it MUST end the wait on the `error` exit with `undeclared_outcome` for the second check and `invalid_response` for the others, and MUST answer such a push with 400 `invalid_input`.
 - [ ] **FCP-RES-023** A host MUST answer a valid heartbeat with 200 and the expiry it granted, which MUST NOT exceed the host's maximum wait.
+- [ ] **FCP-RES-034** A host MUST answer a heartbeat whose signature or timestamp fails verification with 401 `unauthorized`, and one whose token is unknown, expired, cancelled or already used for a final result with 410 `gone`, checking the signature first and changing nothing in either case.
 - [ ] **FCP-RES-027** A host MUST store waits and their timers durably, so that a restart neither loses a wait nor skips its expiry.
 - [ ] **FCP-RES-028** A host MUST take the `timeout` exit when a wait reaches its expiry without a final result.
 - [ ] **FCP-RES-030** A host MUST support holding a step on a pending result until a final outcome or the expiry, with the pending outcome's `resolves_to` outcomes as the step's exits.
@@ -140,21 +143,25 @@ Core IDs at a glance: FCP-DISC-001, 002, 003, 004, 005, 007, 008, 009, 013, 020,
 - [ ] **FCP-SEC-022** A host MUST reject, with 401 and no change of state, a message whose `webhook-timestamp` differs from its clock by more than 5 minutes.
 - [ ] **FCP-SEC-023** A host MUST hold at least two active signing secrets per connection so that rotation needs no downtime.
 
-## Level `triggers`: host MUST (10)
+## Level `triggers`: host MUST (11)
 
 
 ### Triggers (chapter 7)
 
 - [ ] **FCP-TRG-010** A host MUST subscribe to each trigger a published flow uses, with a `url` unique to the connection and the subscription, and MUST renew the subscription before its `expires_at`.
-- [ ] **FCP-TRG-021** A host MUST verify each delivery's signature and timestamp ([9.7](https://github.com/Flow-Connect-Protocal/flow-connect-protocol/blob/main/spec/2026-12-22/09-security.md#97-signing-system-to-host-messages)) before acting on it, and answer 401 when verification fails.
-- [ ] **FCP-TRG-022** A host MUST deduplicate deliveries by event `id` for at least 72 hours, answering a duplicate with 200 and the original acknowledgement and acting on nothing.
+- [ ] **FCP-TRG-021** A host MUST verify each delivery's signature and timestamp ([9.7](https://github.com/Flow-Connect-Protocal/flow-connect-protocol/blob/main/spec/2026-12-22/09-security.md#97-signing-system-to-host-messages)) before any other check of section 7.4 and before acting on it, and answer 401 when verification fails or the delivery URL belongs to no connection whose secrets it holds.
+- [ ] **FCP-TRG-022** A host MUST deduplicate deliveries by the pair of event `source` and `id`, separately for each subscription (for polled events, for each connection and trigger), for at least 72 hours, answering a duplicate of an accepted delivery with 200 and the original acknowledgement and acting on nothing.
 - [ ] **FCP-TRG-023** A host MUST validate `data` against the payload schema of the revision in `fcprevision`, answering 400 (`invalid_input`) and acting on nothing when it does not validate.
-- [ ] **FCP-TRG-024** A host MUST answer 410 (`gone`) to deliveries for a subscription it no longer uses.
+- [ ] **FCP-TRG-024** A host MUST answer 410 (`gone`) to a delivery that passed verification but is for a subscription it no longer uses.
 - [ ] **FCP-TRG-025** A host MUST answer every accepted delivery with 200 and a body that validates against `event-ack.schema.json`, whose `result` is `woke` if it woke a waiting run, otherwise `started` if it started a run, otherwise `ignored`.
 - [ ] **FCP-TRG-027** A host MUST wake a waiting run only when the event's `type` equals the wait's trigger type and the value at the wait's correlation pointer in `data` equals the stored value (JSON equality).
 - [ ] **FCP-TRG-028** A host MUST either refuse to publish a flow that could hold two waits on the same trigger type, pointer and value at once, or wake only the earliest such wait and document that rule.
 - [ ] **FCP-TRG-029** A host MUST NOT assume that events arrive in the order they happened.
-- [ ] **FCP-TRG-034** A host that polls for events MUST apply the checks of section 7.4 to them, except signature verification.
+- [ ] **FCP-TRG-034** A host that polls for events MUST apply the checks of section 7.4 to them, except signature verification and the subscription check.
+
+### Security (chapter 9)
+
+- [ ] **FCP-SEC-035** A host that receives events MUST meet FCP-SEC-021, FCP-SEC-022 and FCP-SEC-023 for event deliveries, and SHOULD meet FCP-SEC-024.
 
 ## Level `options`: host MUST (3)
 
@@ -178,8 +185,12 @@ Core IDs at a glance: FCP-DISC-001, 002, 003, 004, 005, 007, 008, 009, 013, 020,
 - [ ] **FCP-PROF-010** A host MUST be able to present a `choices` array on every channel it supports, and MUST make the `id` of the option the person picks available to the flow.
 - [ ] **FCP-PROF-012** Before a run started by an event contacts the person named by those pointers, a host MUST apply the tenant's consent, opt-out and messaging rules for that person and channel.
 
-## Level `realtime`: host MUST (2)
+## Level `realtime`: host MUST (3)
 
+
+### Reliability (chapter 10)
+
+- [ ] **FCP-REL-028** On a real-time channel, a host MUST make at most 3 attempts of a call in total, the first included, all within the step's deadline.
 
 ### Profiles (chapter 13)
 
@@ -205,7 +216,7 @@ Core IDs at a glance: FCP-DISC-001, 002, 003, 004, 005, 007, 008, 009, 013, 020,
 - [ ] **FCP-MCP-004** A gateway MUST report problems, including host-side problem types, as a tool result with `isError` set to `true` and the problem's `type`, `title` and `detail` as text, and MUST NOT turn a problem into an outcome.
 - [ ] **FCP-MCP-005** A gateway MUST apply the checks of section 5.7 to every result before returning it to the MCP client.
 - [ ] **FCP-MCP-006** A gateway MUST put the action's `revision`, `effects`, `latency` and outcome classes in the tool's `_meta` under the `org.flowconnectprotocol/` prefix.
-- [ ] **FCP-MCP-007** A gateway MUST remove members marked `x-fcp-secret` or `x-fcp-static` from the `inputSchema` and supply their values from its own configuration of the connection.
+- [ ] **FCP-MCP-007** A gateway MUST remove from the `inputSchema` every member marked `x-fcp-secret` or `x-fcp-static` and every member referenced by an outcome's `per_item_of` or `enabled_by`, and supply their values from its own configuration of the connection.
 - [ ] **FCP-MCP-008** A gateway MUST build `context` itself, with a `run_id` per MCP session, a `step_id` per tool, and a `visit` that counts that tool's calls within the session, and MUST NOT accept context values from the model.
 - [ ] **FCP-MCP-009** A gateway MUST derive a new Idempotency-Key for every MCP tool call and reuse it for the gateway's own retries of that call.
 - [ ] **FCP-MCP-010** A gateway MUST send conversational context fields only under the rules of [13.1](https://github.com/Flow-Connect-Protocal/flow-connect-protocol/blob/main/spec/2026-12-22/13-profiles.md#131-conversational), as configured for the connection, never because a model asked for them.

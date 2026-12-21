@@ -70,8 +70,9 @@
       }
     },
     "supported_revisions": {
-      "description": "unknown_revision: revisions of the action the system still serves.",
+      "description": "unknown_revision (required there): revisions of the action the system still serves.",
       "type": "array",
+      "minItems": 1,
       "items": {
         "type": "integer",
         "minimum": 1
@@ -204,7 +205,8 @@
       },
       "then": {
         "required": [
-          "status"
+          "status",
+          "supported_revisions"
         ],
         "properties": {
           "status": {

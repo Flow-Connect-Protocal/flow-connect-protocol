@@ -84,25 +84,25 @@ Rules for each outcome:
 
 ### 5. Write the input schemas
 
-Inputs use the **input subset** so every host can render a form (§2.4, M7): `type` (may be a list), `title`, `description`, `default`, `examples`, `deprecated`, `readOnly`, `$comment`; `properties`, `required`, `additionalProperties`; `items`, `minItems`, `maxItems`, `uniqueItems`; `minLength`, `maxLength`, `pattern`, `format`; `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`; `enum`, `const`; `oneOf` only as labelled constants `{ "const": …, "title": … }`; local `$ref`/`$defs` or refs into the shared definitions; `x-` annotations. Nothing else (no `if`, `allOf`, `anyOf`, `patternProperties`).
+Inputs use the **input subset** so every host can render a form (§2.4, M7): `type` (may be a list), `title`, `description`, `default`, `examples`, `deprecated`, `readOnly`, `$comment`; `properties`, `required`, `additionalProperties`; `items`, `minItems`, `maxItems`, `uniqueItems`; `minLength`, `maxLength`, `pattern`, `format`; `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`; `enum`, `const`; `oneOf` only as labelled constants `{ "const": …, "title": … }`, each branch optionally with an `x-fcp-short-title` and nothing else; local `$ref`/`$defs` or refs into the shared definitions; `x-` annotations. Nothing else: no `if`, `allOf`, `anyOf`, `patternProperties`, and not even `$schema` or `$id`.
 
 FCP field annotations (§2.5, M8):
 
 | Keyword | Value | Use for | Allowed in |
 |---|---|---|---|
-| `x-fcp-secret` | `true` | a credential the author enters once (host vaults it, FCP-DISC-007) | input |
-| `x-fcp-static` | `true` | a value fixed at design time, never templated (FCP-DISC-008) | input, filter |
+| `x-fcp-secret` | `true` only | a credential the author enters once (host vaults it, FCP-DISC-007) | input |
+| `x-fcp-static` | `true` only | a value fixed at design time, never templated (FCP-DISC-008) | input, filter |
 | `x-fcp-sensitive` | `"redact"` or `"last4"` | personal data, masked in host logs (FCP-DISC-009) | input, output, payload |
 | `x-fcp-options` | `{ "searchable"?, "depends_on"? }` | values from `POST {base_url}/options` (level `options`, FCP-OPT-001) | input, filter |
 | `x-fcp-short-title` | string or language map, at most 20 characters each | USSD menus, IVR prompts, buttons | input, filter, output, payload |
 
-Static lists need no options endpoint: use `enum` or labelled-constant `oneOf` (§8).
+`x-fcp-secret` and `x-fcp-static` are written only as `true`; leave the keyword out for a member that is neither (M8). Static lists need no options endpoint: use `enum` or labelled-constant `oneOf` (§8).
 
 ### 6. Declare effects and latency honestly
 
 Effects (§2.9) are claims hosts show to authors and use for confirmation (FCP-SEC-028): `reads`, `writes`, `money`, `notifies_person`, `shares_data`, `irreversible`, or a reverse-DNS extension effect. Declare them truthfully; an action declared exactly `["reads"]` changes no state that another call could observe (FCP-SEC-029). A lookup that texts a one-time code is `notifies_person`, not `reads`.
 
-Latency classes (§2.10, FCP-DISC-012): `instant` (under 1 s, safe on voice and USSD), `interactive` (under 5 s), `slow` (seconds to minutes; needs a pending outcome on real-time channels, FCP-PROF-015), `deferred` (hours to days; always pending, FCP-OUT-005). Declare the class your synchronous answer meets at p99. If you claim `realtime`: `instant` within 1 s and `interactive` within 3 s at p99 (FCP-PROF-013), and the pending result within 3 s (FCP-PROF-014). For actions with a pending outcome, see the latency note in [references/manifest.md](references/manifest.md#latency-for-actions-with-a-pending-outcome).
+Latency classes (§2.10, FCP-DISC-012) say how long, at p99 from receiving the call, until the **final outcome** is known: `instant` (under 1 s, safe on voice and USSD), `interactive` (under 5 s), `slow` (seconds to minutes; needs a pending outcome on real-time channels, FCP-PROF-015), `deferred` (hours to days; must declare a pending outcome, FCP-OUT-005). For an action with a pending outcome, measure to the operation's final outcome, not to the 202: a payment that waits a minute for the payer's PIN is `slow`, a loan that waits for an underwriter is `deferred`. The synchronous answer itself, 202 included, always comes within `context.deadline_ms` (FCP-CALL-010, FCP-RES-003). If you claim `realtime`: `instant` within 1 s and `interactive` within 3 s at p99 (FCP-PROF-013), and the pending result within 3 s (FCP-PROF-014).
 
 ### 7. Write and serve the manifest
 
@@ -111,7 +111,7 @@ Start from [assets/manifest.template.json](assets/manifest.template.json) (valid
 - `fcp`, `system` (`id` reverse-DNS under a domain you control, M2), `base_url` (absolute https, no query, fragment or trailing slash, M4), `languages` (first is the default; every language map contains it, M5), `capabilities`, `auth`, `connection_test`, `actions`; optional `triggers`, `http_signatures`, `extensions`, `ext` (§2.7).
 - Every action has at least one example whose input and output validate (M12); give one per outcome (FCP-DISC-025). Hosts simulate steps offline from them.
 - Serve it over HTTPS (FCP-DISC-014, FCP-SEC-001) with `Content-Type: application/json`, an `ETag` and `Cache-Control` with `max-age` (FCP-DISC-017); answer a matching `If-None-Match` with 304 (FCP-DISC-018); keep array order stable (FCP-DISC-019). If the manifest varies by credentials or `Accept-Language`, send `Vary` naming them, and `Cache-Control: private` when it varies by credentials (FCP-DISC-029).
-- At most 1 MiB; beyond that, list actions as summaries with an `href` on the origin of `base_url` (FCP-DISC-022, M14, FCP-SEC-015), each detail document served with `ETag` and `Cache-Control` (FCP-DISC-023).
+- At most 1 MiB; beyond that, list actions as summaries with an `href` on the origin of `base_url` (FCP-DISC-022, M14, FCP-SEC-015), each detail document served like the manifest, with `Content-Type: application/json`, an `ETag` and `Cache-Control` with `max-age` (FCP-DISC-023).
 
 ### 8. Implement the call handler
 
@@ -131,30 +131,30 @@ Problems (Appendix A; closed list, FCP-ERR-001): body `{ "type", "title", "statu
 | `unknown_action` | 404 | no | `unavailable` | 503 | yes |
 | `unknown_revision` | 404 | no | | | |
 
-`rate_limited` and `unavailable` carry `Retry-After` (FCP-ERR-002); `partial_failure` lists every effect that happened and was not undone in `not_undone` (FCP-ERR-003); `invalid_input` should list `errors` with JSON Pointers (FCP-ERR-004). Never invent a type. Problem text is for operators, not the people a flow talks to (Appendix A.1). Catch framework errors (HTML 500 pages, default 422 bodies) and turn them into problems.
+`rate_limited` and `unavailable` carry `Retry-After` (FCP-ERR-002); `unsupported_version` lists `supported_versions`, `unknown_revision` lists every revision you serve in `supported_revisions`, and `partial_failure` lists every effect that happened and was not undone in `not_undone` (FCP-ERR-003); `invalid_input` should list `errors` with JSON Pointers (FCP-ERR-004). An unexpected internal failure is `unavailable` only when nothing of the request remains, so a retry with the same key is safe; if an effect may have been partly applied it is `partial_failure` (FCP-ERR-005). Never invent a type. Problem text is for operators, not the people a flow talks to (Appendix A.1). Catch framework errors (HTML 500 pages, default 422 bodies) and turn them into problems.
 
 Idempotency (§10.2), for every action that is not read-only:
 
 - No `Idempotency-Key` header: answer `invalid_input` (FCP-REL-009). The header is a quoted structured-field string; store the unquoted value.
-- Store the first complete response (status and body) per key, with a fingerprint of the request, for at least 24 hours, scoped to the credential's account (FCP-REL-005); test-mode and live responses apart (FCP-PROF-021).
+- Store the first **final** response (status and body) per key, with a fingerprint of the request, for at least 24 hours, scoped to the credential's account (FCP-REL-005); test-mode and live responses apart (FCP-PROF-021). Final means a result (200 or 202) or a non-retryable problem raised after the checks of step 1 of §4.2.
 - The fingerprint covers action id, `revision` and `input`, never `context` or `resume` (FCP-REL-006).
 - Same key + same fingerprint: replay the stored response; the effect does not happen again (FCP-REL-007). Key still in flight: `in_flight` (409). Same key + different fingerprint: `idempotency_mismatch` (422) (FCP-REL-008).
-- A retryable problem (`unavailable`, `rate_limited`, `in_flight`) promises that the same request with the same key may succeed later (Appendix A.1), so do not store it as the key's final response: release the key instead.
+- Never store a retryable problem (`unavailable`, `rate_limited`, `in_flight`) or a step-1 problem (`unsupported_version`, `unauthorized`, `forbidden`, `unknown_action`, `unknown_revision`) against the key: release it, so the next request with that key is processed as new (FCP-REL-027). That is what lets a host retry after `unavailable`, or after refreshing an OAuth token.
 - Read-only actions may ignore the key (FCP-REL-010).
 
 A language-neutral sketch: [assets/call-handler-pseudocode.md](assets/call-handler-pseudocode.md). Full details: [references/call-handler.md](references/call-handler.md).
 
 ### 9. Pending outcomes (level `async`)
 
-Only when an action truly cannot finish while the host waits (a payer must approve on their phone, an underwriter must decide). List `async` in `capabilities` (FCP-RES-001). Answer 202 with the pending outcome, its output, and `operation` `{ id, status_url, poll_after_s, expires_at }` (FCP-RES-002), before `context.deadline_ms` runs out (FCP-RES-003); `status_url` is https on the origin of `base_url` (FCP-RES-004). Serve `GET {status_url}`: 202 + `Retry-After` + the pending result while pending (FCP-RES-009); 200 + `{ operation_id, outcome, output, item? }` once final, with an outcome from `resolves_to` (FCP-RES-010), the same every time after (FCP-RES-011); 410 `gone` when unknown, cancelled or expired (FCP-RES-013). When the call carried `resume`, push the final envelope to `resume.url`, signed with Standard Webhooks and the connection's signing secret (FCP-RES-015, FCP-RES-016, FCP-SEC-017). Signing, retries, heartbeats, cancellation and egress checks: [references/async-and-triggers.md](references/async-and-triggers.md).
+Only when an action truly cannot finish while the host waits (a payer must approve on their phone, an underwriter must decide). List `async` in `capabilities` (FCP-RES-001). Answer 202 with the pending outcome, its output, and `operation` `{ id, status_url, poll_after_s, expires_at }` (FCP-RES-002), before `context.deadline_ms` runs out (FCP-RES-003); `status_url` is https on the origin of `base_url` (FCP-RES-004). Serve `GET {status_url}`: 202 + `Retry-After` + the pending result while pending (FCP-RES-009); 200 + `{ operation_id, outcome, output, item? }` once final, with an outcome from `resolves_to` (FCP-RES-010), the same every time after (FCP-RES-011); 410 `gone` when unknown, cancelled or expired (FCP-RES-013). When the call carried `resume`, push the final envelope to `resume.url`, after the egress checks (live mode: port 443 only, FCP-SEC-006), signed with Standard Webhooks and the connection's signing secret (FCP-RES-015, FCP-RES-016, FCP-SEC-017). Signing, retries, heartbeats, cancellation and egress checks: [references/async-and-triggers.md](references/async-and-triggers.md).
 
 ### 10. Triggers (level `triggers`)
 
-Declare event types with a `payload` schema, a `subject` pointer, `correlation` pointers to scalar members that an earlier action output also carries (so a waiting run can be woken), `delivery` including `webhook`, and valid examples (FCP-TRG-001 to FCP-TRG-003; every `type` starts with `system.id` and a dot, M2). Serve `POST {base_url}/subscriptions`, renew and delete (FCP-TRG-004 to FCP-TRG-009), and POST each event as a signed CloudEvent (FCP-TRG-012 to FCP-TRG-020, FCP-SEC-018). Details: [references/async-and-triggers.md](references/async-and-triggers.md#triggers).
+Declare event types with a `payload` schema, a `subject` pointer, `correlation` pointers to scalar members that an earlier action output also carries (so a waiting run can be woken), `delivery` including `webhook`, and valid examples (FCP-TRG-001 to FCP-TRG-003; every `type` starts with `system.id` and a dot, M2). Serve `POST {base_url}/subscriptions`, renew and delete (FCP-TRG-004 to FCP-TRG-009), and POST each event as a signed CloudEvent whose `source` is your `base_url` exactly as the manifest gives it (FCP-TRG-012 to FCP-TRG-020, FCP-SEC-018); the signing-secret rules of `async` apply to events too (FCP-SEC-034). Details: [references/async-and-triggers.md](references/async-and-triggers.md#triggers).
 
 ### 11. Plan versioning
 
-Every action and trigger has an integer `revision`; flows pin it (FCP-VER-010). A breaking change (§11.2: new required input, removed or renamed member, narrowed type or pattern, a new non-optional outcome, a changed class or `resolves_to`, widened effects, slower latency, an output member removed or made optional, a new enum value on a member flows branch on…) needs a new revision (FCP-VER-005); numbers only increase and are never reused (FCP-VER-006). Mark the old revision `deprecated` with a `sunset` date (M13) and `replaced_by` (FCP-VER-007), keep serving it at least 12 months after announcing the sunset and until the sunset date (FCP-VER-008), then answer `unknown_revision` with `supported_revisions` (FCP-VER-009). Full table: [references/manifest.md](references/manifest.md#versioning).
+Every action and trigger has an integer `revision`; flows pin it (FCP-VER-010). A breaking change (§11.2: new required input, removed or renamed member, narrowed type or pattern, a new non-optional outcome, a changed class or `resolves_to`, widened effects, slower latency, an output member removed or made optional, a new enum value on a member flows branch on…) needs a new revision (FCP-VER-005); numbers only increase and are never reused (FCP-VER-006). Mark the old revision `deprecated` with a `sunset` date (M13) and `replaced_by` (FCP-VER-007). The sunset date is at least 12 months after the day you first publish the revision as deprecated, never moves earlier once announced, and you serve the revision through it (FCP-VER-008); after it, answer `unknown_revision` listing the revisions you still serve in `supported_revisions` (FCP-VER-009). Full table: [references/manifest.md](references/manifest.md#versioning).
 
 ### 12. Validate the manifest
 
@@ -165,11 +165,11 @@ node scripts/validate-manifest.mjs --fcp-repo /path/to/flow-connect-protocol pat
 node scripts/validate-manifest.mjs --fcp-repo /path/to/flow-connect-protocol https://api.example.com/.well-known/fcp
 ```
 
-(`scripts/` is inside this skill's folder; inside the FCP repository itself `--fcp-repo` can be left out.) For a URL it also checks `Content-Type`, `ETag` and `Cache-Control` (FCP-DISC-017) and the 1 MiB limit (FCP-DISC-022). Fix every error; read every warning. Then smoke-test the live endpoint: call `connection_test`, one example per outcome, a replay with the same key (identical answer, no second effect), the same key with a different input (422), no `FCP-Version` (400 `unsupported_version`). For a deeper review, use the `fcp-manifest-review` skill.
+(`scripts/` is inside this skill's folder; inside the FCP repository itself `--fcp-repo` can be left out.) For a URL it also checks `Content-Type`, `ETag` and `Cache-Control` with `max-age` on the manifest (FCP-DISC-017) and on detail documents (FCP-DISC-023), and the 1 MiB limit (FCP-DISC-022). Fix every error; read every warning. Then smoke-test the live endpoint: call `connection_test`, one example per outcome, a replay with the same key (identical answer, no second effect), the same key with a different input (422), no `FCP-Version` (400 `unsupported_version`). For a deeper review, use the `fcp-manifest-review` skill.
 
 ## Requirement checklist
 
-Every `MUST` that binds a system, level by level, generated from `requirements.json`: [references/system-checklist.md](references/system-checklist.md). Core IDs: FCP-DISC-001, 011, 012, 014, 016, 017, 019, 022, 023, 029 · FCP-CALL-005, 006, 007, 008, 016, 017 · FCP-OUT-001, 002, 003, 009, 010 · FCP-ERR-001, 002, 003 · FCP-SEC-001, 010, 011, 014, 015, 029 · FCP-REL-001, 005, 006, 007, 008, 009 · FCP-VER-002, 003, 005, 006, 008, 009, 013, 014, 016, 017, 018, 020 · FCP-CONF-001, 002. Before calling the work done, go through the core list and each level you claim, and say which items you verified and how.
+Every `MUST` that binds a system, level by level, generated from `requirements.json`: [references/system-checklist.md](references/system-checklist.md). Core IDs: FCP-DISC-001, 011, 012, 014, 016, 017, 019, 022, 023, 029 · FCP-CALL-005, 006, 007, 008, 016, 017 · FCP-OUT-001, 002, 003, 009, 010 · FCP-ERR-001, 002, 003, 005 · FCP-SEC-001, 010, 011, 014, 015, 029 · FCP-REL-001, 005, 006, 007, 008, 009, 027 · FCP-VER-002, 003, 005, 006, 008, 009, 013, 014, 016, 017, 018, 020 · FCP-CONF-001, 002. Before calling the work done, go through the core list and each level you claim, and say which items you verified and how.
 
 ## Language notes
 

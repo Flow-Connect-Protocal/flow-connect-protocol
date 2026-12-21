@@ -5,7 +5,7 @@ How to test a host implementation of FCP `2026-12-22` with the repository's exam
 ## Fixtures
 
 - `examples/manifests/<name>/manifest.json`: nine valid manifests (some with `actions/<id>.json` detail documents). Serve them from a stub system.
-- `examples/messages/*.json`: 43 example exchanges. Each file has `title`, `description`, `kind`, `manifest` (the folder name above), `action` or `trigger`, sometimes `pending_outcome`, and `request` / `response` with `method`, `url`, `headers`, `status`, `body`. The repository's validator checks every one against the schemas and its manifest (`npm run validate`).
+- `examples/messages/*.json`: 44 example exchanges. Each file has `title`, `description`, `kind`, `manifest` (the folder name above), `action` or `trigger`, sometimes `pending_outcome`, and `request` / `response` with `method`, `url`, `headers`, `status`, `body`. The repository's validator checks every one against the schemas and its manifest (`npm run validate`).
 - Signing: messages pushed by a system are signed with the public example secret `whsec_1S7GOzrxWVa3Ehzq8DBymRJx2tQS71kPI5WjcbQdIaM=` over the compact JSON of `request.body` (what `JSON.stringify(body)` produces). Send exactly those bytes, and freeze the host clock to the file's `webhook-timestamp` (within 5 minutes) when replaying.
 
 Two ways to use a message file:
@@ -27,10 +27,11 @@ Request fields that legitimately differ per host (ids, keys, `traceparent`, `dea
 | `call-enabled-by.json` | `known_outage` exit exists only with the flag on; the flag is a static field (FCP-OUT-011) |
 | `call-per-item.json` | One exit per configured store; `item` routes to the right exit (FCP-OUT-006) |
 | `call-choices.json` | `channel` sent because requested; `choices` rendered and the picked `id` exposed (FCP-PROF-010) |
-| `call-requested-phone.json` | `contact.phone` sent only because requested and permitted; `contact.ref` included too (FCP-PROF-002, FCP-PROF-004) |
+| `call-requested-phone.json` | `contact.phone` sent only because requested and permitted; `contact.ref` included too, which is not extra context (FCP-PROF-002, FCP-PROF-004, FCP-CALL-015) |
 | `call-control-number.json` | Output value stored for a later event wait (correlation value) |
 | `call-realtime-ussd.json` | `deadline_ms` ≤ 5000; whole step including retries within it (FCP-PROF-016) |
 | `call-test-mode.json` | `mode: "test"` and `test_outcome` only from a test run (FCP-PROF-023) |
+| `call-test-mode-pending.json` | `test_outcome` naming a final outcome of a pending action: 202 with the pending outcome and `poll_after_s` ≤ 10; the next poll or push carries the named outcome and the run resumes on its exit (FCP-PROF-036) |
 | `call-pending.json`, `call-pending-token.json`, `call-pending-leak.json`, `call-pending-realtime.json` | `resume` present with a fresh token; 202 accepted; wait record stored; pending outputs mapped; run parked (FCP-RES-005, 006, 030) |
 | `status-pending.json` | Poll not before `poll_after_s` / `Retry-After` (FCP-RES-014) |
 | `status-final.json`, `status-final-registry.json` | Final outcome from `resolves_to` resumes the run on its exit |
@@ -62,6 +63,10 @@ Calls (stub system returns these):
 | 200 with a pending outcome / 202 with a success outcome | `error`, `invalid_response` |
 | 502 with an HTML body | `unavailable`, retried |
 | 504 with no body | `unavailable`, retried |
+| 507 with no body | `unavailable`, retried (any 5xx) |
+| 503 `application/problem+json` whose `status` member is 500, or whose `type` is not in Appendix A | `unavailable`, retried (not a recognised problem body) |
+| 400 `application/problem+json` with an unknown `type` | `invalid_response`, no retry |
+| 204 with no body | `invalid_response`, no retry |
 | 429 with no problem body and no `Retry-After` | `rate_limited`, retried with backoff |
 | 418 | `invalid_response`, no retry |
 | 301 / 302 to any URL | not followed; `invalid_response` |
@@ -69,6 +74,7 @@ Calls (stub system returns these):
 | a 5 MiB body (if you cap below it) | `response_too_large` |
 | no answer before the deadline (non-read action) | `timeout` exit, flow told the effect may have happened |
 | connection reset on every attempt (write action) | `error`, `effect_unknown`; every attempt used the same key |
+| 503 on every attempt on a USSD or voice channel | at most 3 attempts in total, within the deadline (FCP-REL-028) |
 | `status_url` on another origin in a 202 | refused (FCP-SEC-016) |
 
 Egress (DNS stub or a resolver you control):
@@ -76,7 +82,7 @@ Egress (DNS stub or a resolver you control):
 - Manifest URL resolving to `169.254.169.254`, `127.0.0.1`, `10.0.0.1`, `::1`, `::ffff:10.0.0.1`, `64:ff9b::a00:1` (NAT64 for `10.0.0.1`), `fd00::1`: connection creation refused.
 - A host resolving to one public and one private address: refused.
 - Public on the first lookup, private on the next: still connects to the first, validated address (no second lookup).
-- `https://example.com:8443/` in live mode: refused (FCP-SEC-004). `http://`: refused.
+- `https://example.com:8443/` in live mode: refused (FCP-SEC-004). `http://`: refused. Your own `resume.url` and subscription `url` are on port 443 in live mode (FCP-SEC-004).
 - Expired or self-signed certificate: refused.
 - Each refused call takes `error` with `destination_blocked`.
 
@@ -85,11 +91,14 @@ Signatures and replays (resume and event endpoints):
 - Body changed by one byte; header signature from another secret; clock 301 s off: 401, no state change.
 - `webhook-signature` with `v1,<bad> v1,<good>`: accepted. With only an unknown version: 401.
 - Rotation: connection holds old and new secret; messages signed by either are accepted.
-- Same event `id` twice: second answer is the first acknowledgement, no second run (FCP-TRG-022). Repeat after 71 hours: still deduplicated.
+- Same event `source` and `id` twice on one subscription: second answer is the first acknowledgement, no second run (FCP-TRG-022). Repeat after 71 hours: still deduplicated. The same `id` with another `source`, or on another subscription: processed as new.
 - Event whose `data` fails the payload schema of `fcprevision`: 400 `invalid_input`, nothing acted on.
-- Event for a deleted subscription URL: 410 `gone`.
+- Correctly signed event for a deleted subscription URL: 410 `gone`. Badly signed event for a deleted subscription URL, or for a URL that never existed: 401, never 410 (FCP-TRG-021, FCP-TRG-024).
 - Test-mode event (`fcpmode: "test"`) with only live runs waiting: no live run woken or started (FCP-PROF-025).
-- Resume with an outcome not in `resolves_to`: 400 `invalid_input`, wait ends on `error`.
+- Resume with an outcome not in `resolves_to`: 400 `invalid_input`, wait ends on `error` with `undeclared_outcome`; with an output that fails its schema, or a body that fails `resume-request.schema.json#/$defs/final`: 400, wait ends with `invalid_response` (FCP-RES-032).
+- Resume with a bad signature for an unknown token: 401, not 410 (signature first, §6.4).
+- Heartbeat with a bad signature: 401; with an unknown or expired token: 410 `gone`; nothing changes (FCP-RES-034).
+- Poll answered 200 with an outcome outside `resolves_to`: wait ends on `error` with `undeclared_outcome` (FCP-RES-032). Poll answered 410 before the wait's expiry: wait ends on `error` with `gone` (FCP-RES-033). Poll answered 503: nothing changes; poll again.
 - Push and poll deliver the same final result at the same moment: run resumes once.
 - Push after `DELETE {status_url}` was accepted: 410.
 

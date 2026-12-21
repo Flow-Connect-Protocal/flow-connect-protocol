@@ -11,7 +11,7 @@ You review FCP manifests: a single manifest, or a change between two versions. T
 
 | Severity | Meaning | Examples |
 |---|---|---|
-| **blocker** | Violates a MUST, fails validation, or breaks flows already published | schema error; an M-check fails; a breaking change inside an existing revision (FCP-VER-005); a revision removed before its sunset (FCP-VER-008); effects that hide a write (FCP-SEC-029); an `href` or `status_url` on another origin (FCP-SEC-015) |
+| **blocker** | Violates a MUST, fails validation, or breaks flows already published | schema error; an M-check fails; a breaking change inside an existing revision (FCP-VER-005); a revision removed before the end of its sunset date (FCP-VER-008); effects that hide a write (FCP-SEC-029); an `href` or `status_url` on another origin (FCP-SEC-015) |
 | **should-fix** | Violates a SHOULD, or is legal but will hurt authors, hosts or people | no example for an outcome (FCP-DISC-025); personal data not marked sensitive (FCP-SEC-026); a business "not found" sent as a problem instead of an outcome; `slow` without a pending outcome (unusable on real-time channels) |
 | **nit** | Style, clarity, or an unnecessary step | a new revision with no breaking change; a vague title; a short title that could be clearer |
 
@@ -45,7 +45,7 @@ If the wrapper cannot run (no clone, no Node.js), validate by hand against `sche
 
 ### 3. Check the served headers (live manifests only)
 
-For a URL, the wrapper also checks HTTPS (FCP-SEC-001), no redirect, `Content-Type: application/json`, `ETag` and `Cache-Control` with `max-age` (FCP-DISC-017), detail documents' `ETag` and `Cache-Control` (FCP-DISC-023), and the 1 MiB limit (FCP-DISC-022). By hand: a request with `If-None-Match` set to the ETag returns 304 (FCP-DISC-018); if the manifest varies by credentials or `Accept-Language`, `Vary` names them and `Cache-Control` is `private` when it varies by credentials (FCP-DISC-029).
+For a URL, the wrapper also checks HTTPS (FCP-SEC-001), no redirect, `Content-Type: application/json`, `ETag` and `Cache-Control` with `max-age` (FCP-DISC-017), detail documents' `Content-Type`, `ETag` and `Cache-Control` with `max-age` (FCP-DISC-023), and the 1 MiB limit (FCP-DISC-022). By hand: a request with `If-None-Match` set to the ETag returns 304 (FCP-DISC-018); if the manifest varies by credentials or `Accept-Language`, `Vary` names them and `Cache-Control` is `private` when it varies by credentials (FCP-DISC-029).
 
 ### 4. Review by hand
 
@@ -57,7 +57,7 @@ Work through [references/review-checklist.md](references/review-checklist.md): t
 node scripts/diff-manifests.mjs old.json new.json [--today YYYY-MM-DD]
 ```
 
-The script compares every action and trigger by `id` and `revision`, tags each change `breaking`, `compatible`, `check` or `info` under §11.2, and reports verdicts: a breaking change inside an existing revision (FCP-VER-005), a removed revision before its sunset (FCP-VER-008), a revision number not higher than published ones (FCP-VER-006), a deprecated revision without `sunset` (M13) or `replaced_by` (FCP-VER-007), a sunset less than 12 months away (FCP-VER-008 with FCP-VER-009), a sunset moved earlier, and a new revision that did not need to exist (nit). It reads detail documents from an `actions/` folder next to each file. Judge every `check` line yourself: the script compares structure and cannot prove that a pattern or a range only widened. The rules in full: [references/breaking-changes.md](references/breaking-changes.md).
+The script compares every action and trigger by `id` and `revision`, tags each change `breaking`, `compatible`, `check` or `info` under §11.2, and reports verdicts: a breaking change inside an existing revision (FCP-VER-005), a revision removed before the end of its sunset date (FCP-VER-008), a revision number not higher than published ones (FCP-VER-006), a deprecated revision without `sunset` (M13) or `replaced_by` (FCP-VER-007), a sunset less than 12 months after the deprecation is first published (FCP-VER-008), a sunset moved earlier (FCP-VER-008), and a new revision that did not need to exist (nit). It reads detail documents from an `actions/` folder next to each file. Judge every `check` line yourself: the script compares structure and cannot prove that a pattern or a range only widened. The rules in full: [references/breaking-changes.md](references/breaking-changes.md).
 
 Also review the new version as a whole (steps 2 to 4): a compatible change can still add a new problem.
 
@@ -81,6 +81,7 @@ Use [templates/review-report.md](templates/review-report.md). Rules:
 | Output money as a number or decimal string | blocker | FCP-DISC-011 |
 | Phone without `format: e164`, date-time without offset | blocker | FCP-DISC-011 |
 | `latency: deferred` without a pending outcome | blocker | FCP-OUT-005 |
+| A pending action whose operation takes hours or days declared `instant`, `interactive` or `slow` (the class counts to the final outcome, not the 202) | blocker | FCP-DISC-012, §2.10 |
 | A pending outcome whose `resolves_to` misses a way the operation can end (e.g. expiry) | should-fix | §5.3, FCP-OUT-002 |
 | Outcome with no example | should-fix | FCP-DISC-025 |
 | Personal data (names, phones, IDs, addresses, tokens) without `x-fcp-sensitive` | should-fix | FCP-SEC-026 |

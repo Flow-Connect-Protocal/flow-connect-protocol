@@ -12,7 +12,7 @@ This chapter defines that mapping for a **gateway**: software that holds FCP con
 | Action (current revision) | Tool |
 | `id` | Tool `name` (with an optional prefix in aggregating servers) |
 | `title`, `description` | Tool `title`, `description`, in the session's language |
-| `input` | `inputSchema`, without members marked `x-fcp-secret` or `x-fcp-static` (14.3) |
+| `input` | `inputSchema`, without secret or static members (14.3) |
 | `outcomes` | `outputSchema`: an object whose `outcome` member tags a `oneOf` over the outcomes (14.2) |
 | Result `{outcome, output, item?}` | `structuredContent` with the same members, plus a text block with its JSON |
 | Success, negative and pending outcomes | A tool result with `isError: false` |
@@ -95,9 +95,9 @@ A tool call that ends in `slot_taken` returns:
 
 ## 14.3 Inputs and context the model never sees
 
-A model chooses the inputs a person could reasonably choose. Secrets, static configuration and run context come from the gateway.
+A model chooses the inputs a person could reasonably choose. Secrets, static configuration and run context come from the gateway. Static members are those marked `x-fcp-static` and those an outcome's `per_item_of` or `enabled_by` points to, which a host treats as static whether or not they are marked ([FCP-OUT-011](05-outcomes-and-errors.md#56-dynamic-outcomes)): they decide which outcomes exist, so a model must not change them from call to call.
 
-- **[FCP-MCP-007]** _(host · mcp_binding)_ A gateway MUST remove members marked `x-fcp-secret` or `x-fcp-static` from the `inputSchema` and supply their values from its own configuration of the connection.
+- **[FCP-MCP-007]** _(host · mcp_binding)_ A gateway MUST remove from the `inputSchema` every member marked `x-fcp-secret` or `x-fcp-static` and every member referenced by an outcome's `per_item_of` or `enabled_by`, and supply their values from its own configuration of the connection.
 - **[FCP-MCP-008]** _(host · mcp_binding)_ A gateway MUST build `context` itself, with a `run_id` per MCP session, a `step_id` per tool, and a `visit` that counts that tool's calls within the session, and MUST NOT accept context values from the model.
 - **[FCP-MCP-009]** _(host · mcp_binding)_ A gateway MUST derive a new Idempotency-Key for every MCP tool call and reuse it for the gateway's own retries of that call.
 - **[FCP-MCP-010]** _(host · mcp_binding)_ A gateway MUST send conversational context fields only under the rules of [13.1](13-profiles.md#131-conversational), as configured for the connection, never because a model asked for them.

@@ -130,8 +130,8 @@ webhook-signature: v1,<base64 HMAC-SHA256>
 | CloudEvents attribute | Value |
 |---|---|
 | `specversion` | `"1.0"` |
-| `id` | Unique per source, stable across retries; equal to `webhook-id`. |
-| `source` | The system's `base_url`. |
+| `id` | Unique per `source`, stable across retries; equal to `webhook-id`. |
+| `source` | The system's `base_url`, exactly as the manifest gives it. |
 | `type` | The trigger type. |
 | `subject` | String value of the payload member named by the trigger's `subject`. |
 | `time` | When the change happened. |
@@ -145,7 +145,7 @@ webhook-signature: v1,<base64 HMAC-SHA256>
 - **[FCP-TRG-012]** _(system · triggers)_ A system MUST deliver each event with `POST` to the subscription `url`, as `Content-Type: application/cloudevents+json`, with `FCP-Version`, a Standard Webhooks signature, and a body that validates against `event.schema.json#/$defs/webhook`.
 - **[FCP-TRG-013]** _(system · triggers)_ In each event, `type` MUST be the trigger type, `fcprevision` the subscribed revision, `fcpsubscription` the subscription id, `data` MUST validate against that revision's payload schema, and `subject` MUST be the string form of the payload member named by the trigger's `subject` pointer.
 - **[FCP-TRG-014]** _(system · triggers)_ An event `id` MUST be unique per `source` and stable across delivery retries, and the `webhook-id` header MUST equal it.
-- **[FCP-TRG-015]** _(system · triggers)_ An event's `source` SHOULD be the system's `base_url`.
+- **[FCP-TRG-015]** _(system · triggers)_ An event's `source` MUST be the system's `base_url`, exactly as the manifest gives it.
 - **[FCP-TRG-016]** _(system · triggers)_ An event SHOULD carry the full current state of its subject rather than a change relative to an earlier event.
 - **[FCP-TRG-017]** _(system · triggers)_ Event payloads SHOULD be thin: identifiers, states and the values flows branch on, with personal data marked `x-fcp-sensitive`.
 - **[FCP-TRG-018]** _(system · triggers)_ A system SHOULD retry failed deliveries with exponential backoff for up to 72 hours.
@@ -154,7 +154,19 @@ webhook-signature: v1,<base64 HMAC-SHA256>
 
 ## 7.4 Receiving events
 
-The host verifies, deduplicates, validates, correlates and answers, in that order:
+The host checks each delivery in this order and stops at the first check that fails:
+
+| Order | Check | When it fails |
+|---|---|---|
+| 1 | The signature and timestamp verify with a signing secret of the connection that the delivery URL belongs to ([9.7](09-security.md#97-signing-system-to-host-messages)). | 401 `unauthorized`. A URL the host cannot tie to a connection's secrets cannot be verified, so it gets 401 too. |
+| 2 | The subscription named by the URL is one the host still uses. | 410 `gone`. |
+| 3 | The pair (`source`, `id`) was not seen before for this subscription. | Not a failure: a duplicate gets 200 and the original acknowledgement, and nothing else happens. |
+| 4 | `data` validates against the payload schema of the revision in `fcprevision`. | 400 `invalid_input`. |
+| 5 | Correlate and start (7.5). | — |
+
+Verifying first means that a caller without the signing secret cannot learn which subscriptions exist or have ended: every such request gets the same 401. A host that wants systems to stop sending to a subscription deletes it ([FCP-TRG-011](#72-subscriptions)) before it deletes the connection and its secrets.
+
+Then the host answers:
 
 ```http
 HTTP/1.1 200 OK
@@ -171,10 +183,10 @@ Content-Type: application/json
 
 When an event affects several flows, `woke` wins over `started`, `run_id` names the first run, and `runs` may list them all.
 
-- **[FCP-TRG-021]** _(host · triggers)_ A host MUST verify each delivery's signature and timestamp ([9.7](09-security.md#97-signing-system-to-host-messages)) before acting on it, and answer 401 when verification fails.
-- **[FCP-TRG-022]** _(host · triggers)_ A host MUST deduplicate deliveries by event `id` for at least 72 hours, answering a duplicate with 200 and the original acknowledgement and acting on nothing.
+- **[FCP-TRG-021]** _(host · triggers)_ A host MUST verify each delivery's signature and timestamp ([9.7](09-security.md#97-signing-system-to-host-messages)) before any other check of section 7.4 and before acting on it, and answer 401 when verification fails or the delivery URL belongs to no connection whose secrets it holds.
+- **[FCP-TRG-022]** _(host · triggers)_ A host MUST deduplicate deliveries by the pair of event `source` and `id`, separately for each subscription (for polled events, for each connection and trigger), for at least 72 hours, answering a duplicate of an accepted delivery with 200 and the original acknowledgement and acting on nothing.
 - **[FCP-TRG-023]** _(host · triggers)_ A host MUST validate `data` against the payload schema of the revision in `fcprevision`, answering 400 (`invalid_input`) and acting on nothing when it does not validate.
-- **[FCP-TRG-024]** _(host · triggers)_ A host MUST answer 410 (`gone`) to deliveries for a subscription it no longer uses.
+- **[FCP-TRG-024]** _(host · triggers)_ A host MUST answer 410 (`gone`) to a delivery that passed verification but is for a subscription it no longer uses.
 - **[FCP-TRG-025]** _(host · triggers)_ A host MUST answer every accepted delivery with 200 and a body that validates against `event-ack.schema.json`, whose `result` is `woke` if it woke a waiting run, otherwise `started` if it started a run, otherwise `ignored`.
 - **[FCP-TRG-026]** _(host · triggers)_ A host SHOULD acknowledge a delivery within 10 seconds and do the run's work after replying.
 
@@ -203,4 +215,4 @@ The answer is `{ "events": [CloudEvent…], "next_cursor": "…", "poll_after_s"
 - **[FCP-TRG-031]** _(system · triggers)_ For a trigger that lists `poll`, a system MUST serve `GET {base_url}/events?trigger={type}&cursor={cursor}&limit={n}` with a body that validates against `event-page.schema.json`.
 - **[FCP-TRG-032]** _(system · triggers)_ The poll endpoint MUST return `next_cursor` even when no events are available, and MUST return the same events for the same cursor while it retains them.
 - **[FCP-TRG-033]** _(host · triggers)_ A host SHOULD support poll delivery for triggers that declare it.
-- **[FCP-TRG-034]** _(host · triggers)_ A host that polls for events MUST apply the checks of section 7.4 to them, except signature verification.
+- **[FCP-TRG-034]** _(host · triggers)_ A host that polls for events MUST apply the checks of section 7.4 to them, except signature verification and the subscription check.

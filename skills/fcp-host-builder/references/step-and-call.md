@@ -142,7 +142,8 @@ run_step(run, step, visit):
             conn.refresh_token(); continue                           # once, same key (FCP-ERR-007)
         if not failure.retryable:   return take("error", problem = failure.problem)
         wait = max(resp.retry_after or 0, full_jitter(min(30, 1 * 2^(attempt-1))))   # FCP-REL-013, FCP-REL-014
-        if now() + wait + min_attempt_time >= deadline:                              # FCP-REL-015
+        out_of_attempts = run.channel.realtime and attempt >= 3                      # FCP-REL-028
+        if out_of_attempts or now() + wait + min_attempt_time >= deadline:           # FCP-REL-015
             if failure.transport and not decl.read_only:
                 return take("error", problem = "effect_unknown")                     # FCP-REL-017
             return take("error", problem = failure.problem)
@@ -156,6 +157,8 @@ Notes:
 - `min_attempt_time` is your estimate of the shortest useful attempt (for example 300 ms); do not start an attempt that cannot finish.
 - For read-only actions you still send the key (FCP-REL-002); the system may ignore it.
 - When transport failures of a read-only action exhaust the retries, take `error` with `unavailable`.
+- On a real-time channel (USSD, voice), three attempts in total is the ceiling, the first included, all within the step's deadline (FCP-REL-028).
+- Retrying after `unavailable` or `rate_limited` is safe and useful: a system never stores a retryable problem against the key (FCP-REL-027), and answers `unavailable` only when no effect of the request remains (FCP-ERR-005).
 
 ## Result checks
 
@@ -174,18 +177,18 @@ Any failure takes `error` and is never retried (FCP-OUT-013). Alert the connecti
 
 An optional outcome that arrives with its exit unwired goes to your flow-level handler for its class (FCP-OUT-008).
 
-Unrecognised responses (§5.9, FCP-ERR-006):
+Responses that are not results (§5.9, FCP-ERR-006). A response carries a **recognised problem body** when all of these hold: status 4xx or 5xx with `Content-Type: application/problem+json`; the body validates against `problem.schema.json`; its `type` is one of the system types of Appendix A (a closed list, FCP-ERR-001); its `status` member equals the HTTP status. A 200 or 202 is checked as a result (above). Everything else is mapped by its status alone, whatever the body says:
 
 | Response | Problem | Retryable |
 |---|---|---|
-| A recognised problem: `application/problem+json`, valid against `problem.schema.json`, `type` one of the system types of Appendix A | its `type` | its `retryable` |
-| 408, 500, 502, 503 or 504 without a problem body | `unavailable` | yes |
-| 429 without a problem body | `rate_limited` | yes |
-| Any other status (including 3xx), or a body that is not a result or a problem | `invalid_response` | no |
-| Transport failure (DNS, connect, TLS, reset) | `unavailable` | yes |
+| A recognised problem body | its `type` | its `retryable` |
+| 408, or any 5xx, without a recognised problem body | `unavailable` | yes |
+| 429 without a recognised problem body | `rate_limited` | yes |
+| Any other status (1xx, any 2xx other than 200 and 202, 3xx, any other 4xx) without a recognised problem body | `invalid_response` | no |
+| Transport failure (DNS, connect, TLS, reset, no complete response) | `unavailable` | yes |
 | Body larger than you accept (you accept at least 64 KiB) | `response_too_large` | no |
 
-The system problem types are a closed list (FCP-ERR-001). A problem body with a type outside that list is not a recognised problem, so the status rows of the table apply (a 503 with an unknown type is `unavailable`, a 400 with one is `invalid_response`). The spec does not define "recognised" further; this is the conservative reading. Never send host-side types to a system (FCP-ERR-008).
+So a 503 whose body names an unknown type, or whose `status` member says 500, is `unavailable`; a 400 with an HTML body is `invalid_response`; a 204 is `invalid_response`. Never send host-side types to a system (FCP-ERR-008).
 
 ## Failure behaviour
 
@@ -202,13 +205,15 @@ FCP-REL-020 requires the whole table of §10.6:
 | Response larger than the host accepts | `error` (`response_too_large`) |
 | Destination refused by egress controls | `error` (`destination_blocked`) |
 | Resume for an expired, cancelled or used wait | 410 to the sender, plus an audit record |
+| Poll answered 410 before the wait expires | `error` (`gone`) (FCP-RES-033) |
+| Final result by poll or push that fails its checks | `error` (`undeclared_outcome` or `invalid_response`); a push is answered 400 (FCP-RES-032) |
 | Duplicate resume or event | 200, no change |
 | Bad signature or stale timestamp | 401, no change |
 | Manifest unreachable or invalid | keep the last good copy, alert, block new publishes after `max-age` plus grace (§3.5); live flows keep running |
 
 ## Idempotency key derivation
 
-FCP-REL-003 requires a key derived deterministically from the connection, `run_id`, `step_id` and `visit`. The spec recommends (§10.2) the first 22 characters of base64url (no padding) of SHA-256 over the four values joined by `"\n"`; 22 characters carry 132 bits. Send it as a structured-field string: in double quotes.
+FCP-REL-003 requires a key derived deterministically from the connection, `run_id`, `step_id` and `visit`. The spec recommends (§10.2) the first 22 characters of base64url (no padding) of SHA-256 over the four values joined by `"\n"`; 22 characters carry 132 bits. Send it as a structured-field string: in double quotes. FCP-REL-002 allows 1 to 255 printable ASCII characters between the quotes, never `"` or `\`, so no escaping is ever needed; base64url output always fits.
 
 ```js
 // Node.js

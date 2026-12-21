@@ -52,7 +52,7 @@ A manifest stays small enough to fetch on every revalidation. A system with a la
 ```
 
 - **[FCP-DISC-022]** _(system · core)_ A manifest MUST NOT exceed 1 MiB (1,048,576 bytes); a system whose full declarations would exceed it MUST list actions as summaries with `href`.
-- **[FCP-DISC-023]** _(system · core)_ A detail document served at `href` MUST validate against `action.schema.json`, pass the manifest checks that apply to an action, carry the same `id` and `revision` as its summary, and be served with an `ETag` and `Cache-Control`.
+- **[FCP-DISC-023]** _(system · core)_ A detail document served at `href` MUST validate against `action.schema.json`, pass the manifest checks that apply to an action, carry the same `id` and `revision` as its summary, and be served, like the manifest, with `Content-Type: application/json`, an `ETag` and a `Cache-Control` header with `max-age`.
 - **[FCP-DISC-024]** _(host · core)_ A host MUST fetch the detail document of a summarised action before rendering it as a step, and MUST treat it as part of the manifest for caching, validation and pinning.
 
 ## 3.4 Connection test and examples
@@ -94,8 +94,8 @@ A manifest that validates against `manifest.schema.json` can still be wrong in w
 | M4 | `base_url` is an absolute https URL with no query, no fragment and no trailing slash. | [3.1](#31-location) |
 | M5 | Every language map contains the default language, and its keys are listed in `languages`. | [2.3](02-data-model.md#23-human-text-and-languages) |
 | M6 | Every `input`, `output` and `payload` schema has root `"type": "object"`, and every `$ref` is local or into the FCP shared definitions. | [2.4](02-data-model.md#24-schemas) |
-| M7 | Every `input` and `filter` schema uses only the input subset. | [2.4](02-data-model.md#24-schemas) |
-| M8 | `x-fcp-*` keywords appear only where allowed, with valid values; every `x-fcp-short-title` is at most 20 characters in every language. | [2.5](02-data-model.md#25-field-vocabulary) |
+| M7 | Every `input` and `filter` schema uses only the input subset: no `$schema` or `$id`, and every `oneOf` branch is a labelled constant. | [2.4](02-data-model.md#24-schemas) |
+| M8 | `x-fcp-*` keywords appear only where allowed, with valid values (`x-fcp-secret` and `x-fcp-static` only as `true`); every `x-fcp-short-title` is at most 20 characters in every language. | [2.5](02-data-model.md#25-field-vocabulary) |
 | M9 | Every action declares at least one outcome; outcome names are unique within the action; none is named `error` or `timeout`; every outcome has `name`, `class`, `title` and `output`. | [5.2](05-outcomes-and-errors.md#52-declaring-outcomes) |
 | M10 | Every `per_item_of` points into the input to an array of strings or of objects with a string `id`, and is not on a pending outcome; every `enabled_by` points into the input to a boolean. | [5.6](05-outcomes-and-errors.md#56-dynamic-outcomes) |
 | M11 | `connection_test` names a current action whose effects are exactly `["reads"]` and whose input has no required members. | [3.4](#34-connection-test-and-examples) |

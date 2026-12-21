@@ -28,6 +28,8 @@ An action requests these fields in its `context` list; the host sends them only 
 
 `contact.ref` is the default way for a system to recognise a returning person without receiving personal data. Phone numbers and names are sent only when an action asks for them, says why, and the host's tenant allows it.
 
+`contact` travels as one object, and `contact.ref` is always part of it. An action that requests `contact.phone` or `contact.name` therefore also receives `contact.ref`; that is part of the requested field, not extra context ([FCP-CALL-015](04-call.md#43-context)).
+
 - **[FCP-PROF-001]** _(system · conversational)_ A system whose actions request any conversational context field MUST list `conversational` in its `capabilities`.
 - **[FCP-PROF-002]** _(host · conversational)_ A host that implements `conversational` MUST be able to send `channel`, `contact.ref`, `contact.phone` and `contact.name` when an action requests them and the tenant's policy permits it.
 - **[FCP-PROF-003]** _(host · conversational)_ `contact.ref` MUST be stable for one person on one connection, MUST differ for the same person on different connections, and MUST NOT be derivable from the person's phone number or other personal data without a secret the host keeps.
@@ -89,6 +91,8 @@ For voice calls, USSD sessions and live screens, where a person waits in silence
 
 Flow authors need to try a flow end to end without moving money, messaging real people or booking real slots. In test mode a system validates everything as in live mode and produces outputs of the same shape, but does nothing real.
 
+`context.test_outcome` lets a test run choose the outcome. For an action with a pending outcome it names the **final** outcome the test should reach: the system answers at once with the pending outcome (HTTP 202) and resolves the operation to the named outcome within a few seconds, so one test run exercises the wait as well as the exit. Naming the pending outcome itself gives a pending result whose final outcome the system chooses.
+
 ```json
 "context": {
   "run_id": "run_T3st9", "step_id": "book", "visit": 1,
@@ -100,12 +104,13 @@ Flow authors need to try a flow end to end without moving money, messaging real 
 
 - **[FCP-PROF-018]** _(system · test_mode)_ A system that claims `test_mode` MUST accept `context.mode` `"test"` on every action, and a test-mode call MUST NOT cause any real-world effect: no money moved, no person contacted, no change visible to live calls.
 - **[FCP-PROF-019]** _(system · test_mode)_ In test mode a system MUST validate input and answer outcomes, outputs and problems exactly as the live rules of this specification require.
-- **[FCP-PROF-020]** _(system · test_mode)_ When `context.test_outcome` names an outcome that is enabled for the input, a system MUST answer with that outcome; when it names anything else, the system MUST answer `invalid_input`.
+- **[FCP-PROF-020]** _(system · test_mode)_ When `context.test_outcome` names an outcome that is enabled for the input, a system MUST answer with that outcome, or, when the outcome is in the `resolves_to` of a pending outcome, as FCP-PROF-036 specifies; when it names anything else, the system MUST answer `invalid_input`.
 - **[FCP-PROF-021]** _(system · test_mode)_ A system MUST keep stored idempotency responses for test mode separate from those for live mode.
 - **[FCP-PROF-022]** _(system · test_mode)_ A system MAY issue credentials that are valid only for test mode, and MUST answer `forbidden` when they are used for a live call.
 - **[FCP-PROF-023]** _(host · test_mode)_ A host MUST send `mode` `"test"` only from test runs and only to systems that list `test_mode`, and MUST NOT send `test_outcome` in live mode.
 - **[FCP-PROF-024]** _(system · test_mode)_ Events of a subscription created with `mode` `"test"` MUST carry `fcpmode` `"test"`, and a system MUST NOT send test events to a live subscription.
 - **[FCP-PROF-025]** _(host · test_mode)_ A host MUST NOT let a test-mode event start or wake a live run, nor a live event a test run.
+- **[FCP-PROF-036]** _(system · test_mode)_ When `context.test_outcome` names an outcome that is enabled for the input and listed in the `resolves_to` of a pending outcome, a system MUST answer with that pending outcome and an operation whose `poll_after_s` is at most 10, and MUST give the operation the named final outcome within those seconds, so that the first poll after `poll_after_s`, and any resume push, carries it.
 
 ## 13.4 `worker_pull` (provisional)
 

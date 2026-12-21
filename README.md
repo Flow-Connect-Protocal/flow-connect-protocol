@@ -142,7 +142,7 @@ Nine fictional systems, every one validated on each change by `npm run validate`
 | [`civic-registry-india`](examples/manifests/civic-registry-india/manifest.json) | Public registry, India | Consent that waits for the resident |
 | [`retail-stock-indonesia`](examples/manifests/retail-stock-indonesia/manifest.json) | Retail, Indonesia | One exit per store, a deprecated revision beside its successor |
 
-[`examples/messages`](examples/messages/) holds 43 request and response exchanges, from manifest fetches to signed resumes and events. [Appendix B](spec/2026-12-22/appendix-b-examples.md) walks through a prepaid electricity purchase end to end.
+[`examples/messages`](examples/messages/) holds 44 request and response exchanges, from manifest fetches to signed resumes and events. [Appendix B](spec/2026-12-22/appendix-b-examples.md) walks through a prepaid electricity purchase end to end.
 
 ## Build with your AI assistant
 

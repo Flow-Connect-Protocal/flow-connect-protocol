@@ -59,7 +59,7 @@ Every action declares at least one outcome; outcome names are unique within the 
 - **[FCP-OUT-002]** _(system · core)_ The `outcome` of a result MUST name an outcome that the requested revision declares and that is enabled for the request's input.
 - **[FCP-OUT-003]** _(system · core)_ The `output` of a result MUST validate against the output schema of its outcome.
 - **[FCP-OUT-004]** _(system · async)_ A pending outcome MUST declare `resolves_to`, a non-empty list of success or negative outcomes of the same action, and no other outcome may declare `resolves_to`; a system MUST NOT add `resolves_to` to a success or negative outcome.
-- **[FCP-OUT-005]** _(system · async)_ An action whose latency class is `deferred` MUST declare a pending outcome.
+- **[FCP-OUT-005]** _(system · async)_ An action whose latency class is `deferred`, meaning its final outcome can take hours or days ([2.10](02-data-model.md#210-latency-classes)), MUST declare a pending outcome.
 
 ## 5.4 Rendering an action as a step
 
@@ -152,21 +152,29 @@ Content-Type: application/problem+json
 
 - **[FCP-ERR-001]** _(system · core)_ A system MUST report each technical problem as `application/problem+json` with a body that validates against `problem.schema.json`, whose `type` is one of the system problem types of Appendix A, and with the HTTP status Appendix A fixes for that type.
 - **[FCP-ERR-002]** _(system · core)_ A system MUST send `Retry-After` with `rate_limited` and `unavailable`.
-- **[FCP-ERR-003]** _(system · core)_ `unsupported_version` MUST list `supported_versions`, and `partial_failure` MUST list in `not_undone` every effect that happened and was not undone.
+- **[FCP-ERR-003]** _(system · core)_ `unsupported_version` MUST list `supported_versions`, `unknown_revision` MUST list in `supported_revisions` every revision of the action that the system serves, and `partial_failure` MUST list in `not_undone` every effect that happened and was not undone.
 - **[FCP-ERR-004]** _(system · core)_ `invalid_input` SHOULD list `errors`, each with a JSON Pointer to the offending input member.
-- **[FCP-ERR-005]** _(system · core)_ A system SHOULD report an unexpected internal failure as `unavailable` when a retry with the same Idempotency-Key is safe, and as `partial_failure` when an effect may have been partly applied.
+- **[FCP-ERR-005]** _(system · core)_ A system MUST report an unexpected internal failure as `unavailable` only when a retry with the same Idempotency-Key is safe because no effect of the request remains, and MUST report it as `partial_failure` when an effect may have been partly applied.
+
+Because a retryable problem is never stored against the Idempotency-Key ([10.2](10-reliability.md#102-idempotency)), the retry runs the request again. That is why `unavailable` is reserved for failures that left nothing behind.
 
 ## 5.9 Responses a host does not recognise
 
-Frameworks and proxies sometimes answer before the system's FCP code runs. A host maps such responses by status:
+Frameworks and proxies sometimes answer before the system's FCP code runs. A response carries a **recognised problem body** when all of these hold:
+
+- its status is 4xx or 5xx and its `Content-Type` is `application/problem+json`;
+- its body validates against `problem.schema.json`;
+- its `type` is one of the system problem types of [Appendix A](appendix-a-problem-types.md#a2-types-a-system-sends), and its `status` member equals the HTTP status.
+
+A host acts on a recognised problem by its `type` and `retryable`. A 200 or 202 response is checked as a result ([5.7](#57-processing-a-result)). Every other response is mapped by its status alone, whatever its body says:
 
 | Response | Treated as | Retryable |
 |---|---|---|
-| 408, 500, 502, 503 or 504 without a recognised problem body | `unavailable` | yes |
+| 408, or any 5xx, without a recognised problem body | `unavailable` | yes |
 | 429 without a recognised problem body | `rate_limited` | yes |
-| Any other status, or a body that is neither a result nor a problem | `invalid_response` | no |
-| Transport failure (DNS, connect, TLS, reset) | `unavailable` | yes |
+| Any other status (1xx, any 2xx other than 200 and 202, 3xx, any other 4xx) without a recognised problem body | `invalid_response` | no |
+| Transport failure (DNS, connect, TLS, reset, no complete response) | `unavailable` | yes |
 
-- **[FCP-ERR-006]** _(host · core)_ A host MUST handle responses that are not a recognised FCP result or problem as section 5.9 specifies.
+- **[FCP-ERR-006]** _(host · core)_ A host MUST handle a response that is neither a result (section 5.7) nor a recognised problem body (section 5.9) as the table of section 5.9 specifies.
 - **[FCP-ERR-007]** _(host · core)_ On `unauthorized` from a system it reaches with `oauth2_client_credentials`, a host MAY obtain a new access token and retry once with the same Idempotency-Key.
 - **[FCP-ERR-008]** _(host · core)_ A host MUST expose host-side problem types only on the `error` exit and MUST NOT send them to a system.

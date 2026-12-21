@@ -18,7 +18,7 @@
       "maxLength": 255
     },
     "source": {
-      "description": "Identifies the system; SHOULD be the system's base_url.",
+      "description": "The system's base_url, exactly as its manifest gives it. Hosts deduplicate by source and id.",
       "type": "string",
       "format": "uri-reference",
       "minLength": 1

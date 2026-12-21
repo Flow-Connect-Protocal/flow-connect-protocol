@@ -45,9 +45,11 @@ Inputs, outputs, trigger payloads and subscription filters are JSON Schema 2020-
 | `minLength`, `maxLength`, `pattern`, `format` | |
 | `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf` | |
 | `enum`, `const` | |
-| `oneOf` | Only as a list of labelled constants: each branch is `{ "const": ..., "title": ... }`. |
+| `oneOf` | Only as a list of labelled constants: each branch is `{ "const": ..., "title": ... }`, optionally with an `x-fcp-short-title`, and nothing else. |
 | `$ref`, `$defs` | Local references, or references into the FCP shared definitions. |
 | Annotation keywords starting with `x-` | Including the FCP field vocabulary (2.5). |
+
+No other keyword is allowed in input and filter schemas, not even `$schema` or `$id`: an embedded schema is always JSON Schema 2020-12 and has no identity of its own.
 
 Output and payload schemas may use any JSON Schema 2020-12 keyword, because hosts only validate them and map from them.
 
@@ -60,12 +62,12 @@ The `input` of an action, the `output` of each outcome and the `payload` of each
 
 ## 2.5 Field vocabulary
 
-FCP adds a few annotation keywords to JSON Schema. They do not change validation. Each keyword appears only where the table allows it, and every `x-fcp-short-title` is at most 20 characters long in every language (manifest checks, [3.7](03-discover.md#37-manifest-checks)).
+FCP adds a few annotation keywords to JSON Schema. They do not change validation. Each keyword appears only where the table allows it, with a value the table allows, and every `x-fcp-short-title` is at most 20 characters long in every language (manifest checks, [3.7](03-discover.md#37-manifest-checks)). `x-fcp-secret` and `x-fcp-static` are written only as `true`; a member that is neither secret nor static leaves the keyword out.
 
 | Keyword | Value | Meaning | Allowed in |
 |---|---|---|---|
-| `x-fcp-secret` | `true` | The value is a credential (for example a sub-account key). | input |
-| `x-fcp-static` | `true` | The value is fixed when the flow is designed; no templating. | input, filter |
+| `x-fcp-secret` | `true` only | The value is a credential (for example a sub-account key). | input |
+| `x-fcp-static` | `true` only | The value is fixed when the flow is designed; no templating. | input, filter |
 | `x-fcp-sensitive` | `"redact"` or `"last4"` | Personal data: mask it in logs and traces. | input, output, payload |
 | `x-fcp-options` | `{ "searchable"?: bool, "depends_on"?: [JSON Pointer] }` | Values come from the options endpoint ([chapter 8](08-options.md)). On an array schema, the options are for its items. | input, filter |
 | `x-fcp-short-title` | string or language map, each at most 20 characters | Short label for USSD menus, IVR prompts and buttons. | input, filter, output, payload |
@@ -150,16 +152,18 @@ Every action declares its effects truthfully; one that changes nothing outside t
 
 ## 2.10 Latency classes
 
-| Class | Expected synchronous answer | Use |
+The latency class says how long it takes, from the moment the system receives a call, until the **final outcome** is known: the HTTP 200 answer for an action that answers at once, or the final outcome of the operation for an action that answers with a pending outcome ([chapter 6](06-resume.md)).
+
+| Class | Final outcome known within (99th percentile) | Use |
 |---|---|---|
 | `instant` | under 1 s | Safe on voice and USSD. |
 | `interactive` | under 5 s | Safe on most live screens. |
 | `slow` | seconds to minutes | Needs a pending outcome on real-time channels. |
-| `deferred` | hours to days | Always answered with a pending outcome. |
+| `deferred` | hours to days | Always declares a pending outcome ([FCP-OUT-005](05-outcomes-and-errors.md#53-outcome-classes-and-reserved-exits)). |
 
-For an action with a pending outcome, the synchronous answer is the pending result.
+How quickly the system sends its synchronous answer is a separate limit. Every answer, including the HTTP 202 that carries a pending result, comes within `context.deadline_ms` ([FCP-CALL-010](04-call.md#42-what-a-system-does-with-a-call), [FCP-RES-003](06-resume.md#61-the-pending-result)), and a system that claims `realtime` meets the budgets of [13.2](13-profiles.md#132-realtime). A mobile-money purchase that waits a minute for the payer's PIN is `slow`; a loan that waits for an underwriter is `deferred`. Both answer the call itself within its deadline.
 
-- **[FCP-DISC-012]** _(system · core)_ Every action MUST declare the latency class that its synchronous answer meets at the 99th percentile.
+- **[FCP-DISC-012]** _(system · core)_ Every action MUST declare the latency class within which its final outcome is known at the 99th percentile, measured from receiving the call; for an action that answers with a pending outcome, this is the time until the operation's final outcome, not the time to the HTTP 202 answer.
 
 ## 2.11 Connections
 

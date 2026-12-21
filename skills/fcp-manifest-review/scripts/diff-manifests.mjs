@@ -321,8 +321,8 @@ function walk(kind, listA, listB, idOf, compare) {
         }
       } else if (a && !b) {
         group(`${kind} ${id} revision ${r} (removed)`);
-        if (a.deprecated && a.sunset && a.sunset <= today) add("info", "lifecycle", `retired after its sunset ${a.sunset}: calls must now get unknown_revision with supported_revisions (FCP-VER-009)`);
-        else verdict("blocker", `revision removed ${a.deprecated ? `before its sunset ${a.sunset}` : "without being deprecated first"}: keep serving it until at least 12 months after announcing the sunset, and until the sunset date (FCP-VER-008)`);
+        if (a.deprecated && a.sunset && a.sunset < today) add("info", "lifecycle", `retired after its sunset ${a.sunset}: calls must now get unknown_revision listing the revisions still served in supported_revisions (FCP-VER-009)`);
+        else verdict("blocker", a.deprecated ? `revision removed before the end of its sunset date ${a.sunset}: keep serving it through that date (FCP-VER-008)` : "revision removed without being deprecated first: deprecate it with a sunset at least 12 months after the deprecation is first published, and keep serving it through that date (FCP-VER-008)");
       } else if (b) {
         group(`${kind} ${id} revision ${r} (new)`);
         const prevA = revsA.filter((x) => x < r).pop();
@@ -351,13 +351,13 @@ function checkLifecycle(a, b) {
       min.setUTCFullYear(min.getUTCFullYear() + 1);
       const earliest = min.toISOString().slice(0, 10);
       if (b.sunset < earliest) {
-        verdict("blocker", `sunset ${b.sunset} is less than 12 months after announcing it (today ${today}): the revision must be served until ${earliest} (FCP-VER-008), yet calls after the sunset date must get unknown_revision (FCP-VER-009); set the sunset to ${earliest} or later`);
+        verdict("blocker", `sunset ${b.sunset} is less than 12 months after the deprecation is first published (taken as today, ${today}): set the sunset to ${earliest} or later, and keep serving the revision through it (FCP-VER-008)`);
       } else add("info", "lifecycle", `deprecated, sunset ${b.sunset}`);
     }
     if (!b.replaced_by) verdict("should-fix", "deprecated revision has no replaced_by (FCP-VER-007)");
   }
   if (a.deprecated && b.deprecated && a.sunset && b.sunset && b.sunset < a.sunset) {
-    verdict("blocker", `sunset moved earlier (${a.sunset} -> ${b.sunset}) (FCP-VER-008)`);
+    verdict("blocker", `sunset moved earlier (${a.sunset} -> ${b.sunset}): an announced sunset date may move later, never earlier (FCP-VER-008)`);
   }
 }
 

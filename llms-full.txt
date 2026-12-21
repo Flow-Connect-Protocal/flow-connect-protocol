@@ -287,9 +287,11 @@ Inputs, outputs, trigger payloads and subscription filters are JSON Schema 2020-
 | `minLength`, `maxLength`, `pattern`, `format` | |
 | `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf` | |
 | `enum`, `const` | |
-| `oneOf` | Only as a list of labelled constants: each branch is `{ "const": ..., "title": ... }`. |
+| `oneOf` | Only as a list of labelled constants: each branch is `{ "const": ..., "title": ... }`, optionally with an `x-fcp-short-title`, and nothing else. |
 | `$ref`, `$defs` | Local references, or references into the FCP shared definitions. |
 | Annotation keywords starting with `x-` | Including the FCP field vocabulary (2.5). |
+
+No other keyword is allowed in input and filter schemas, not even `$schema` or `$id`: an embedded schema is always JSON Schema 2020-12 and has no identity of its own.
 
 Output and payload schemas may use any JSON Schema 2020-12 keyword, because hosts only validate them and map from them.
 
@@ -302,12 +304,12 @@ The `input` of an action, the `output` of each outcome and the `payload` of each
 
 ## 2.5 Field vocabulary
 
-FCP adds a few annotation keywords to JSON Schema. They do not change validation. Each keyword appears only where the table allows it, and every `x-fcp-short-title` is at most 20 characters long in every language (manifest checks, [3.7](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/03-discover.md#37-manifest-checks)).
+FCP adds a few annotation keywords to JSON Schema. They do not change validation. Each keyword appears only where the table allows it, with a value the table allows, and every `x-fcp-short-title` is at most 20 characters long in every language (manifest checks, [3.7](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/03-discover.md#37-manifest-checks)). `x-fcp-secret` and `x-fcp-static` are written only as `true`; a member that is neither secret nor static leaves the keyword out.
 
 | Keyword | Value | Meaning | Allowed in |
 |---|---|---|---|
-| `x-fcp-secret` | `true` | The value is a credential (for example a sub-account key). | input |
-| `x-fcp-static` | `true` | The value is fixed when the flow is designed; no templating. | input, filter |
+| `x-fcp-secret` | `true` only | The value is a credential (for example a sub-account key). | input |
+| `x-fcp-static` | `true` only | The value is fixed when the flow is designed; no templating. | input, filter |
 | `x-fcp-sensitive` | `"redact"` or `"last4"` | Personal data: mask it in logs and traces. | input, output, payload |
 | `x-fcp-options` | `{ "searchable"?: bool, "depends_on"?: [JSON Pointer] }` | Values come from the options endpoint ([chapter 8](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/08-options.md)). On an array schema, the options are for its items. | input, filter |
 | `x-fcp-short-title` | string or language map, each at most 20 characters | Short label for USSD menus, IVR prompts and buttons. | input, filter, output, payload |
@@ -392,16 +394,18 @@ Every action declares its effects truthfully; one that changes nothing outside t
 
 ## 2.10 Latency classes
 
-| Class | Expected synchronous answer | Use |
+The latency class says how long it takes, from the moment the system receives a call, until the **final outcome** is known: the HTTP 200 answer for an action that answers at once, or the final outcome of the operation for an action that answers with a pending outcome ([chapter 6](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md)).
+
+| Class | Final outcome known within (99th percentile) | Use |
 |---|---|---|
 | `instant` | under 1 s | Safe on voice and USSD. |
 | `interactive` | under 5 s | Safe on most live screens. |
 | `slow` | seconds to minutes | Needs a pending outcome on real-time channels. |
-| `deferred` | hours to days | Always answered with a pending outcome. |
+| `deferred` | hours to days | Always declares a pending outcome ([FCP-OUT-005](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/05-outcomes-and-errors.md#53-outcome-classes-and-reserved-exits)). |
 
-For an action with a pending outcome, the synchronous answer is the pending result.
+How quickly the system sends its synchronous answer is a separate limit. Every answer, including the HTTP 202 that carries a pending result, comes within `context.deadline_ms` ([FCP-CALL-010](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/04-call.md#42-what-a-system-does-with-a-call), [FCP-RES-003](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md#61-the-pending-result)), and a system that claims `realtime` meets the budgets of [13.2](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md#132-realtime). A mobile-money purchase that waits a minute for the payer's PIN is `slow`; a loan that waits for an underwriter is `deferred`. Both answer the call itself within its deadline.
 
-- **[FCP-DISC-012]** _(system · core)_ Every action MUST declare the latency class that its synchronous answer meets at the 99th percentile.
+- **[FCP-DISC-012]** _(system · core)_ Every action MUST declare the latency class within which its final outcome is known at the 99th percentile, measured from receiving the call; for an action that answers with a pending outcome, this is the time until the operation's final outcome, not the time to the HTTP 202 answer.
 
 ## 2.11 Connections
 
@@ -467,7 +471,7 @@ A manifest stays small enough to fetch on every revalidation. A system with a la
 ```
 
 - **[FCP-DISC-022]** _(system · core)_ A manifest MUST NOT exceed 1 MiB (1,048,576 bytes); a system whose full declarations would exceed it MUST list actions as summaries with `href`.
-- **[FCP-DISC-023]** _(system · core)_ A detail document served at `href` MUST validate against `action.schema.json`, pass the manifest checks that apply to an action, carry the same `id` and `revision` as its summary, and be served with an `ETag` and `Cache-Control`.
+- **[FCP-DISC-023]** _(system · core)_ A detail document served at `href` MUST validate against `action.schema.json`, pass the manifest checks that apply to an action, carry the same `id` and `revision` as its summary, and be served, like the manifest, with `Content-Type: application/json`, an `ETag` and a `Cache-Control` header with `max-age`.
 - **[FCP-DISC-024]** _(host · core)_ A host MUST fetch the detail document of a summarised action before rendering it as a step, and MUST treat it as part of the manifest for caching, validation and pinning.
 
 ## 3.4 Connection test and examples
@@ -509,8 +513,8 @@ A manifest that validates against `manifest.schema.json` can still be wrong in w
 | M4 | `base_url` is an absolute https URL with no query, no fragment and no trailing slash. | [3.1](#31-location) |
 | M5 | Every language map contains the default language, and its keys are listed in `languages`. | [2.3](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/02-data-model.md#23-human-text-and-languages) |
 | M6 | Every `input`, `output` and `payload` schema has root `"type": "object"`, and every `$ref` is local or into the FCP shared definitions. | [2.4](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/02-data-model.md#24-schemas) |
-| M7 | Every `input` and `filter` schema uses only the input subset. | [2.4](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/02-data-model.md#24-schemas) |
-| M8 | `x-fcp-*` keywords appear only where allowed, with valid values; every `x-fcp-short-title` is at most 20 characters in every language. | [2.5](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/02-data-model.md#25-field-vocabulary) |
+| M7 | Every `input` and `filter` schema uses only the input subset: no `$schema` or `$id`, and every `oneOf` branch is a labelled constant. | [2.4](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/02-data-model.md#24-schemas) |
+| M8 | `x-fcp-*` keywords appear only where allowed, with valid values (`x-fcp-secret` and `x-fcp-static` only as `true`); every `x-fcp-short-title` is at most 20 characters in every language. | [2.5](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/02-data-model.md#25-field-vocabulary) |
 | M9 | Every action declares at least one outcome; outcome names are unique within the action; none is named `error` or `timeout`; every outcome has `name`, `class`, `title` and `output`. | [5.2](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/05-outcomes-and-errors.md#52-declaring-outcomes) |
 | M10 | Every `per_item_of` points into the input to an array of strings or of objects with a string `id`, and is not on a pending outcome; every `enabled_by` points into the input to a boolean. | [5.6](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/05-outcomes-and-errors.md#56-dynamic-outcomes) |
 | M11 | `connection_test` names a current action whose effects are exactly `["reads"]` and whose input has no required members. | [3.4](#34-connection-test-and-examples) |
@@ -582,7 +586,7 @@ traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
 A system processes a call in this order:
 
 1. Check `FCP-Version` (`unsupported_version`), credentials (`unauthorized`, `forbidden`), the action id (`unknown_action`) and the revision (`unknown_revision`).
-2. Check `Idempotency-Key` and replay a stored response if there is one ([10.2](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/10-reliability.md#102-idempotency)).
+2. Check `Idempotency-Key` and replay a stored response if there is one. Only final responses are stored; the problems of step 1 never are ([10.2](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/10-reliability.md#102-idempotency)).
 3. Validate `input` against the revision's input schema (`invalid_input`).
 4. Do the work, within `context.deadline_ms` where possible.
 5. Answer with one result or one problem.
@@ -616,7 +620,7 @@ The core context is the same for every action and every host. It carries no chan
 | `deadline_ms` | integer | Milliseconds left, when the request is sent, before the host stops waiting. |
 | `mode` | `live` or `test` | `test` only for systems with the `test_mode` profile ([13.3](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md#133-test_mode)). |
 
-Anything more is requested by the action, with a reason, in its `context` list. Profiles define the requestable fields; the conversational profile defines `channel`, `contact.ref`, `contact.phone` and `contact.name` ([13.1](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md#131-conversational)).
+Anything more is requested by the action, with a reason, in its `context` list. Profiles define the requestable fields; the conversational profile defines `channel`, `contact.ref`, `contact.phone` and `contact.name` ([13.1](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md#131-conversational)). `contact.ref` is part of every `contact` object the host sends: an action that requests `contact.phone` or `contact.name` receives `contact.ref` with it ([FCP-PROF-004](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md#131-conversational)), and that is not an extra field.
 
 ```json
 "context": [
@@ -632,7 +636,7 @@ Anything more is requested by the action, with a reason, in its `context` list. 
 - **[FCP-CALL-012]** _(host · core)_ `visit` MUST be 1 on a run's first entry into a step and MUST increase by one on every later entry into the same step in the same run.
 - **[FCP-CALL-013]** _(host · core)_ `run_id` and `step_id` MUST be opaque identifiers that contain no personal data and no secrets.
 - **[FCP-CALL-014]** _(host · core)_ `deadline_ms` MUST be the time left, when the request is sent, before the host stops waiting for this call.
-- **[FCP-CALL-015]** _(host · core)_ A host MUST NOT include any context member other than the core members and the fields the action requests that the host's policy permits it to send.
+- **[FCP-CALL-015]** _(host · core)_ A host MUST NOT include any context member other than the core members and the fields the action requests that the host's policy permits it to send; `contact.ref` counts as requested whenever the action requests any `contact` field.
 - **[FCP-CALL-016]** _(system · core)_ An action that needs context beyond the core members MUST request each field in its `context` list with a `purpose`, and MUST mark it `required` only if the action cannot run without it.
 - **[FCP-CALL-017]** _(system · core)_ A system MUST NOT fail a call because a requested field that is not marked `required` is absent.
 - **[FCP-CALL-018]** _(host · core)_ A host MUST NOT offer an action for use in a flow when it cannot send a context field that the action marks `required`.
@@ -702,7 +706,7 @@ Every action declares at least one outcome; outcome names are unique within the 
 - **[FCP-OUT-002]** _(system · core)_ The `outcome` of a result MUST name an outcome that the requested revision declares and that is enabled for the request's input.
 - **[FCP-OUT-003]** _(system · core)_ The `output` of a result MUST validate against the output schema of its outcome.
 - **[FCP-OUT-004]** _(system · async)_ A pending outcome MUST declare `resolves_to`, a non-empty list of success or negative outcomes of the same action, and no other outcome may declare `resolves_to`; a system MUST NOT add `resolves_to` to a success or negative outcome.
-- **[FCP-OUT-005]** _(system · async)_ An action whose latency class is `deferred` MUST declare a pending outcome.
+- **[FCP-OUT-005]** _(system · async)_ An action whose latency class is `deferred`, meaning its final outcome can take hours or days ([2.10](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/02-data-model.md#210-latency-classes)), MUST declare a pending outcome.
 
 ## 5.4 Rendering an action as a step
 
@@ -795,22 +799,30 @@ Content-Type: application/problem+json
 
 - **[FCP-ERR-001]** _(system · core)_ A system MUST report each technical problem as `application/problem+json` with a body that validates against `problem.schema.json`, whose `type` is one of the system problem types of Appendix A, and with the HTTP status Appendix A fixes for that type.
 - **[FCP-ERR-002]** _(system · core)_ A system MUST send `Retry-After` with `rate_limited` and `unavailable`.
-- **[FCP-ERR-003]** _(system · core)_ `unsupported_version` MUST list `supported_versions`, and `partial_failure` MUST list in `not_undone` every effect that happened and was not undone.
+- **[FCP-ERR-003]** _(system · core)_ `unsupported_version` MUST list `supported_versions`, `unknown_revision` MUST list in `supported_revisions` every revision of the action that the system serves, and `partial_failure` MUST list in `not_undone` every effect that happened and was not undone.
 - **[FCP-ERR-004]** _(system · core)_ `invalid_input` SHOULD list `errors`, each with a JSON Pointer to the offending input member.
-- **[FCP-ERR-005]** _(system · core)_ A system SHOULD report an unexpected internal failure as `unavailable` when a retry with the same Idempotency-Key is safe, and as `partial_failure` when an effect may have been partly applied.
+- **[FCP-ERR-005]** _(system · core)_ A system MUST report an unexpected internal failure as `unavailable` only when a retry with the same Idempotency-Key is safe because no effect of the request remains, and MUST report it as `partial_failure` when an effect may have been partly applied.
+
+Because a retryable problem is never stored against the Idempotency-Key ([10.2](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/10-reliability.md#102-idempotency)), the retry runs the request again. That is why `unavailable` is reserved for failures that left nothing behind.
 
 ## 5.9 Responses a host does not recognise
 
-Frameworks and proxies sometimes answer before the system's FCP code runs. A host maps such responses by status:
+Frameworks and proxies sometimes answer before the system's FCP code runs. A response carries a **recognised problem body** when all of these hold:
+
+- its status is 4xx or 5xx and its `Content-Type` is `application/problem+json`;
+- its body validates against `problem.schema.json`;
+- its `type` is one of the system problem types of [Appendix A](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/appendix-a-problem-types.md#a2-types-a-system-sends), and its `status` member equals the HTTP status.
+
+A host acts on a recognised problem by its `type` and `retryable`. A 200 or 202 response is checked as a result ([5.7](#57-processing-a-result)). Every other response is mapped by its status alone, whatever its body says:
 
 | Response | Treated as | Retryable |
 |---|---|---|
-| 408, 500, 502, 503 or 504 without a recognised problem body | `unavailable` | yes |
+| 408, or any 5xx, without a recognised problem body | `unavailable` | yes |
 | 429 without a recognised problem body | `rate_limited` | yes |
-| Any other status, or a body that is neither a result nor a problem | `invalid_response` | no |
-| Transport failure (DNS, connect, TLS, reset) | `unavailable` | yes |
+| Any other status (1xx, any 2xx other than 200 and 202, 3xx, any other 4xx) without a recognised problem body | `invalid_response` | no |
+| Transport failure (DNS, connect, TLS, reset, no complete response) | `unavailable` | yes |
 
-- **[FCP-ERR-006]** _(host · core)_ A host MUST handle responses that are not a recognised FCP result or problem as section 5.9 specifies.
+- **[FCP-ERR-006]** _(host · core)_ A host MUST handle a response that is neither a result (section 5.7) nor a recognised problem body (section 5.9) as the table of section 5.9 specifies.
 - **[FCP-ERR-007]** _(host · core)_ On `unauthorized` from a system it reaches with `oauth2_client_credentials`, a host MAY obtain a new access token and retry once with the same Idempotency-Key.
 - **[FCP-ERR-008]** _(host · core)_ A host MUST expose host-side problem types only on the `error` exit and MUST NOT send them to a system.
 
@@ -897,12 +909,15 @@ Retries of the same visit carry the same resume target: the token belongs to the
 
 The final poll body carries exactly the outcome and output of the resume push, so poll and push are interchangeable and the first final result the host accepts wins.
 
+A host checks a final poll answer as it checks a pushed one (6.4). A 410 means the operation will never have a final outcome: before the wait's expiry the host ends the wait on the `error` exit with the problem type `gone`; at the expiry it takes the `timeout` exit as usual (6.7). A poll answered with a retryable problem, or not answered at all, changes nothing: the host polls again later, and the wait still ends at its expiry.
+
 - **[FCP-RES-009]** _(system · async)_ While an operation is pending, `GET {status_url}` MUST answer 202 with `Retry-After` and the pending result.
 - **[FCP-RES-010]** _(system · async)_ Once an operation has a final outcome, `GET {status_url}` MUST answer 200 with the final envelope, whose `outcome` is one of the pending outcome's `resolves_to` and whose `output` validates against that outcome's schema.
 - **[FCP-RES-011]** _(system · async)_ Once an operation has a final outcome, every later poll answer and push for it MUST carry the same outcome and output.
 - **[FCP-RES-012]** _(system · async)_ A system SHOULD keep answering `GET {status_url}` with the final envelope until at least 24 hours after `expires_at`.
 - **[FCP-RES-013]** _(system · async)_ For an operation that is unknown, cancelled, or expired without a final outcome, `GET {status_url}` MUST answer 410 with the problem `gone`.
 - **[FCP-RES-014]** _(host · async)_ A host MUST support polling `status_url` and MUST NOT poll before `poll_after_s`, or the latest `Retry-After`, has elapsed.
+- **[FCP-RES-033]** _(host · async)_ When `GET {status_url}` answers 410 `gone` before the wait has reached its expiry, a host MUST end the wait on the `error` exit with the problem type `gone`.
 
 ## 6.4 Push
 
@@ -930,15 +945,19 @@ webhook-signature: v1,<base64 HMAC-SHA256 of "msg_2QxW9d.1808936400.<body>">
 }
 ```
 
-How the host answers:
+How the host answers, checking in the order of the table and stopping at the first row that applies. The signature comes first, so a sender that cannot sign learns nothing about tokens or waits:
 
-| Situation | Reply |
-|---|---|
-| First valid final result for the wait | 200 |
-| A repeat of the result already accepted (by push or poll) | 200, no change |
-| Missing or invalid signature, or timestamp more than 5 minutes off | 401 `unauthorized`, no change |
-| Token unknown, expired, cancelled, or already used by a different result | 410 `gone` |
-| Outcome not in `resolves_to`, or output invalid | 400 `invalid_input`; the wait ends on the `error` exit |
+| Order | Situation | Reply | Effect on the run |
+|---|---|---|---|
+| 1 | Missing or invalid signature, or timestamp more than 5 minutes off | 401 `unauthorized` | none |
+| 2 | Token unknown, cancelled, expired before any result was accepted, or already used by a different result | 410 `gone` | none |
+| 3 | A repeat of the result already accepted (by push or poll) | 200 | none |
+| 4 | Body fails `resume-request.schema.json#/$defs/final` | 400 `invalid_input` | the wait ends on the `error` exit with `invalid_response` |
+| 5 | Outcome not in the pending outcome's `resolves_to` | 400 `invalid_input` | the wait ends on the `error` exit with `undeclared_outcome` |
+| 6 | Output fails the outcome's output schema | 400 `invalid_input` | the wait ends on the `error` exit with `invalid_response` |
+| 7 | First valid final result for the wait | 200 | the run continues on that outcome's exit |
+
+The reply to the system is always one of the system problem types of [Appendix A](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/appendix-a-problem-types.md#a2-types-a-system-sends); `invalid_response` and `undeclared_outcome` are host-side types that only the flow sees ([FCP-ERR-008](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/05-outcomes-and-errors.md#59-responses-a-host-does-not-recognise)).
 
 - **[FCP-RES-015]** _(system · async)_ When a call carried `resume`, a system SHOULD POST the final envelope to `resume.url` as soon as the final outcome exists.
 - **[FCP-RES-016]** _(system · async)_ A resume POST MUST carry `FCP-Version`, `Content-Type: application/json`, a Standard Webhooks signature, and a body that validates against `resume-request.schema.json#/$defs/final`.
@@ -947,6 +966,7 @@ How the host answers:
 - **[FCP-RES-019]** _(system · async)_ On a 410 reply a system SHOULD record that its final result was not used, and compensate where its domain requires.
 - **[FCP-RES-020]** _(host · async)_ A host MUST accept resume POSTs at `resume.url` and answer them as the table of section 6.4 specifies.
 - **[FCP-RES-021]** _(host · async)_ The first final result a host accepts for a wait, by poll or by push, MUST decide the exit; later results MUST NOT change the run.
+- **[FCP-RES-032]** _(host · async)_ A host MUST check every final result it receives for a wait, by poll or by push, in this order: the envelope validates against its schema (`operation-status.schema.json#/$defs/final` for a poll, `resume-request.schema.json#/$defs/final` for a push), the outcome is in the pending outcome's `resolves_to`, and the output validates against that outcome's schema; when a check fails it MUST end the wait on the `error` exit with `undeclared_outcome` for the second check and `invalid_response` for the others, and MUST answer such a push with 400 `invalid_input`.
 
 ## 6.5 Heartbeat
 
@@ -956,10 +976,11 @@ A system that needs longer than planned may ask the host to extend the wait. The
 { "token": "rt_kQ8vN3c0Zx1u7bJm2YtE5w", "operation_id": "op_7Hq2Lm", "extend_until": "2027-05-05T12:00:00Z" }
 ```
 
-The host answers 200 with `{ "expires_at": "2027-05-05T12:00:00Z" }` (`resume-request.schema.json#/$defs/heartbeatAck`).
+The host answers 200 with `{ "expires_at": "2027-05-05T12:00:00Z" }` (`resume-request.schema.json#/$defs/heartbeatAck`). It checks a heartbeat as it checks a resume, signature first: 401 `unauthorized` when the signature or timestamp fails, 410 `gone` when the token is unknown, expired, cancelled or already used for a final result. A 410 tells the system that the host no longer waits: a final result it reaches later is unused, as when a resume is answered 410 ([FCP-RES-019](#64-push)).
 
 - **[FCP-RES-022]** _(system · async)_ A system MAY send heartbeats to `resume.url`, signed like a resume, with a body that validates against `resume-request.schema.json#/$defs/heartbeat`.
 - **[FCP-RES-023]** _(host · async)_ A host MUST answer a valid heartbeat with 200 and the expiry it granted, which MUST NOT exceed the host's maximum wait.
+- **[FCP-RES-034]** _(host · async)_ A host MUST answer a heartbeat whose signature or timestamp fails verification with 401 `unauthorized`, and one whose token is unknown, expired, cancelled or already used for a final result with 410 `gone`, checking the signature first and changing nothing in either case.
 
 ## 6.6 Cancel
 
@@ -1120,8 +1141,8 @@ webhook-signature: v1,<base64 HMAC-SHA256>
 | CloudEvents attribute | Value |
 |---|---|
 | `specversion` | `"1.0"` |
-| `id` | Unique per source, stable across retries; equal to `webhook-id`. |
-| `source` | The system's `base_url`. |
+| `id` | Unique per `source`, stable across retries; equal to `webhook-id`. |
+| `source` | The system's `base_url`, exactly as the manifest gives it. |
 | `type` | The trigger type. |
 | `subject` | String value of the payload member named by the trigger's `subject`. |
 | `time` | When the change happened. |
@@ -1135,7 +1156,7 @@ webhook-signature: v1,<base64 HMAC-SHA256>
 - **[FCP-TRG-012]** _(system · triggers)_ A system MUST deliver each event with `POST` to the subscription `url`, as `Content-Type: application/cloudevents+json`, with `FCP-Version`, a Standard Webhooks signature, and a body that validates against `event.schema.json#/$defs/webhook`.
 - **[FCP-TRG-013]** _(system · triggers)_ In each event, `type` MUST be the trigger type, `fcprevision` the subscribed revision, `fcpsubscription` the subscription id, `data` MUST validate against that revision's payload schema, and `subject` MUST be the string form of the payload member named by the trigger's `subject` pointer.
 - **[FCP-TRG-014]** _(system · triggers)_ An event `id` MUST be unique per `source` and stable across delivery retries, and the `webhook-id` header MUST equal it.
-- **[FCP-TRG-015]** _(system · triggers)_ An event's `source` SHOULD be the system's `base_url`.
+- **[FCP-TRG-015]** _(system · triggers)_ An event's `source` MUST be the system's `base_url`, exactly as the manifest gives it.
 - **[FCP-TRG-016]** _(system · triggers)_ An event SHOULD carry the full current state of its subject rather than a change relative to an earlier event.
 - **[FCP-TRG-017]** _(system · triggers)_ Event payloads SHOULD be thin: identifiers, states and the values flows branch on, with personal data marked `x-fcp-sensitive`.
 - **[FCP-TRG-018]** _(system · triggers)_ A system SHOULD retry failed deliveries with exponential backoff for up to 72 hours.
@@ -1144,7 +1165,19 @@ webhook-signature: v1,<base64 HMAC-SHA256>
 
 ## 7.4 Receiving events
 
-The host verifies, deduplicates, validates, correlates and answers, in that order:
+The host checks each delivery in this order and stops at the first check that fails:
+
+| Order | Check | When it fails |
+|---|---|---|
+| 1 | The signature and timestamp verify with a signing secret of the connection that the delivery URL belongs to ([9.7](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md#97-signing-system-to-host-messages)). | 401 `unauthorized`. A URL the host cannot tie to a connection's secrets cannot be verified, so it gets 401 too. |
+| 2 | The subscription named by the URL is one the host still uses. | 410 `gone`. |
+| 3 | The pair (`source`, `id`) was not seen before for this subscription. | Not a failure: a duplicate gets 200 and the original acknowledgement, and nothing else happens. |
+| 4 | `data` validates against the payload schema of the revision in `fcprevision`. | 400 `invalid_input`. |
+| 5 | Correlate and start (7.5). | — |
+
+Verifying first means that a caller without the signing secret cannot learn which subscriptions exist or have ended: every such request gets the same 401. A host that wants systems to stop sending to a subscription deletes it ([FCP-TRG-011](#72-subscriptions)) before it deletes the connection and its secrets.
+
+Then the host answers:
 
 ```http
 HTTP/1.1 200 OK
@@ -1161,10 +1194,10 @@ Content-Type: application/json
 
 When an event affects several flows, `woke` wins over `started`, `run_id` names the first run, and `runs` may list them all.
 
-- **[FCP-TRG-021]** _(host · triggers)_ A host MUST verify each delivery's signature and timestamp ([9.7](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md#97-signing-system-to-host-messages)) before acting on it, and answer 401 when verification fails.
-- **[FCP-TRG-022]** _(host · triggers)_ A host MUST deduplicate deliveries by event `id` for at least 72 hours, answering a duplicate with 200 and the original acknowledgement and acting on nothing.
+- **[FCP-TRG-021]** _(host · triggers)_ A host MUST verify each delivery's signature and timestamp ([9.7](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md#97-signing-system-to-host-messages)) before any other check of section 7.4 and before acting on it, and answer 401 when verification fails or the delivery URL belongs to no connection whose secrets it holds.
+- **[FCP-TRG-022]** _(host · triggers)_ A host MUST deduplicate deliveries by the pair of event `source` and `id`, separately for each subscription (for polled events, for each connection and trigger), for at least 72 hours, answering a duplicate of an accepted delivery with 200 and the original acknowledgement and acting on nothing.
 - **[FCP-TRG-023]** _(host · triggers)_ A host MUST validate `data` against the payload schema of the revision in `fcprevision`, answering 400 (`invalid_input`) and acting on nothing when it does not validate.
-- **[FCP-TRG-024]** _(host · triggers)_ A host MUST answer 410 (`gone`) to deliveries for a subscription it no longer uses.
+- **[FCP-TRG-024]** _(host · triggers)_ A host MUST answer 410 (`gone`) to a delivery that passed verification but is for a subscription it no longer uses.
 - **[FCP-TRG-025]** _(host · triggers)_ A host MUST answer every accepted delivery with 200 and a body that validates against `event-ack.schema.json`, whose `result` is `woke` if it woke a waiting run, otherwise `started` if it started a run, otherwise `ignored`.
 - **[FCP-TRG-026]** _(host · triggers)_ A host SHOULD acknowledge a delivery within 10 seconds and do the run's work after replying.
 
@@ -1193,7 +1226,7 @@ The answer is `{ "events": [CloudEvent…], "next_cursor": "…", "poll_after_s"
 - **[FCP-TRG-031]** _(system · triggers)_ For a trigger that lists `poll`, a system MUST serve `GET {base_url}/events?trigger={type}&cursor={cursor}&limit={n}` with a body that validates against `event-page.schema.json`.
 - **[FCP-TRG-032]** _(system · triggers)_ The poll endpoint MUST return `next_cursor` even when no events are available, and MUST return the same events for the same cursor while it retains them.
 - **[FCP-TRG-033]** _(host · triggers)_ A host SHOULD support poll delivery for triggers that declare it.
-- **[FCP-TRG-034]** _(host · triggers)_ A host that polls for events MUST apply the checks of section 7.4 to them, except signature verification.
+- **[FCP-TRG-034]** _(host · triggers)_ A host that polls for events MUST apply the checks of section 7.4 to them, except signature verification and the subscription check.
 
 ---
 
@@ -1291,7 +1324,9 @@ A full threat model is a pending deliverable before 1.0.
 
 ## 9.3 Egress controls
 
-Every outbound request a host makes on behalf of a connection goes through egress controls ([OWASP SSRF guidance](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html)).
+Every outbound request a host makes on behalf of a connection goes through egress controls ([OWASP SSRF guidance](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html)). The egress controls are the four rules of FCP-SEC-002 to FCP-SEC-004: resolve the destination and refuse blocked ranges, connect only to the validated address, follow no redirects, and in live mode use port 443 only.
+
+The same controls protect systems. A system that sends a resume, heartbeat or event to a URL the host supplied applies all of them, the port rule included (FCP-SEC-006, FCP-SEC-007). So in live mode both roles connect only to port 443, whichever way the request goes, and a host gives systems only URLs on port 443. Test mode may use other ports, for example a staging server on port 8443; every other egress control still applies.
 
 | Blocked destination ranges |
 |---|
@@ -1301,10 +1336,10 @@ Every outbound request a host makes on behalf of a connection goes through egres
 
 - **[FCP-SEC-002]** _(host · core)_ A host MUST send every outbound FCP request (manifest, detail document, call, options, status, cancel, subscription, OAuth token) through egress controls that resolve every A and AAAA record of the destination and refuse the request if any resolved address, after canonicalising IPv4-mapped, IPv4-compatible and NAT64 forms, falls in a blocked range of section 9.3.
 - **[FCP-SEC-003]** _(host · core)_ A host MUST connect only to an address it validated, without a second name lookup, and MUST NOT follow HTTP redirects.
-- **[FCP-SEC-004]** _(host · core)_ In live mode a host MUST connect only to port 443.
+- **[FCP-SEC-004]** _(host · core)_ In live mode a host MUST connect only to port 443, and MUST give systems a `resume.url` or subscription `url` only on port 443.
 - **[FCP-SEC-005]** _(host · core)_ A host MUST refuse to create a connection whose manifest or `base_url` fails egress controls, and MUST report a call refused by egress controls as `destination_blocked` on the `error` exit.
-- **[FCP-SEC-006]** _(system · async)_ A system MUST apply the egress controls of section 9.3 before sending anything to a host-supplied `resume.url`.
-- **[FCP-SEC-007]** _(system · triggers)_ A system MUST apply the egress controls of section 9.3 before sending anything to a host-supplied subscription `url`.
+- **[FCP-SEC-006]** _(system · async)_ A system MUST apply the egress controls of section 9.3, including port 443 only in live mode, before sending anything to a host-supplied `resume.url`.
+- **[FCP-SEC-007]** _(system · triggers)_ A system MUST apply the egress controls of section 9.3, including port 443 only in live mode, before sending anything to a host-supplied subscription `url`.
 
 ## 9.4 Authentication
 
@@ -1346,6 +1381,8 @@ webhook-signature: v1,<base64 HMAC-SHA256 over "msg_2QxW9d.1808936400.<raw body>
 
 The system issues the signing secret with the account's credentials (`whsec_` followed by base64 of at least 24 random bytes) and shows it once; the user enters it in the host when creating the connection. Host-to-system calls are authenticated by credentials; the `http_signatures` profile adds RFC 9421 signatures for regulated systems ([13.5](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md#135-http_signatures)).
 
+The rules below apply to every signed message: resumes and heartbeats (level `async`) and event deliveries (level `triggers`). A requirement belongs to one level, so the rules are written for `async` and restated for `triggers` by FCP-SEC-018, FCP-SEC-034 and FCP-SEC-035. A system or host that implements only `triggers` meets them all the same.
+
 - **[FCP-SEC-017]** _(system · async)_ A system MUST sign every resume and heartbeat with Standard Webhooks v1: `webhook-id`, `webhook-timestamp` in Unix seconds, and `webhook-signature` holding `v1,` plus the base64 HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{raw body}` keyed with the connection's signing secret.
 - **[FCP-SEC-018]** _(system · triggers)_ A system MUST sign every event delivery as FCP-SEC-017 specifies for resumes.
 - **[FCP-SEC-019]** _(system · async)_ A signing secret MUST consist of at least 24 random bytes, written `whsec_` followed by their base64 encoding, and MUST be issued per connection and shown to the account owner only once.
@@ -1354,6 +1391,8 @@ The system issues the signing secret with the account's credentials (`whsec_` fo
 - **[FCP-SEC-022]** _(host · async)_ A host MUST reject, with 401 and no change of state, a message whose `webhook-timestamp` differs from its clock by more than 5 minutes.
 - **[FCP-SEC-023]** _(host · async)_ A host MUST hold at least two active signing secrets per connection so that rotation needs no downtime.
 - **[FCP-SEC-024]** _(host · async)_ A host SHOULD rate-limit and log failed signature verifications.
+- **[FCP-SEC-034]** _(system · triggers)_ A system that delivers events MUST meet FCP-SEC-019 and FCP-SEC-020 for the signing secrets it signs them with.
+- **[FCP-SEC-035]** _(host · triggers)_ A host that receives events MUST meet FCP-SEC-021, FCP-SEC-022 and FCP-SEC-023 for event deliveries, and SHOULD meet FCP-SEC-024.
 
 ## 9.8 Data minimisation
 
@@ -1389,11 +1428,21 @@ Networks fail, systems restart and hosts retry. This chapter makes those events 
 
 Every engine studied for FCP delivers at least once; none promises exactly once. FCP states this plainly and makes duplicates harmless.
 
-- **[FCP-REL-001]** _(both · core)_ Both roles MUST assume at-least-once delivery of calls, resumes and events, and receivers MUST deduplicate them by Idempotency-Key, `webhook-id` or event `id`.
+- **[FCP-REL-001]** _(both · core)_ Both roles MUST assume at-least-once delivery of calls, resumes and events, and receivers MUST deduplicate them by Idempotency-Key, `webhook-id`, or event `source` and `id`.
 
 ## 10.2 Idempotency
 
-FCP uses the `Idempotency-Key` header field defined by the IETF HTTPAPI working group, with the semantics of that specification: one key per logical request, the first response stored and replayed, 409 while the first request is in flight, 422 when the key is reused for a different request.
+FCP uses the `Idempotency-Key` header field defined by the IETF HTTPAPI working group, with the semantics of that specification: one key per logical request, the first final response stored and replayed, 409 while the first request is in flight, 422 when the key is reused for a different request.
+
+A **final response** is one that a retry could not improve on:
+
+| Stored and replayed | Not stored; the key stays usable |
+|---|---|
+| A result: HTTP 200 with a success or negative outcome, or HTTP 202 with a pending result | A problem whose `retryable` is `true`: `in_flight`, `rate_limited`, `unavailable` |
+| A problem whose `retryable` is `false`, answered after the checks of step 1 of [4.2](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/04-call.md#42-what-a-system-does-with-a-call) | The problems of step 1 of 4.2 (`unsupported_version`, `unauthorized`, `forbidden`, `unknown_action`, `unknown_revision`), answered before the key is looked at |
+| | Anything the system never sent: a transport failure, or a proxy's answer |
+
+So a retry after `unavailable` runs the request again, and may succeed, as [Appendix A](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/appendix-a-problem-types.md#a1-problem-members) promises. This is safe because a system answers `unavailable` only when no effect of the request remains, and `partial_failure`, which is stored, otherwise ([FCP-ERR-005](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/05-outcomes-and-errors.md#58-technical-problems)). A host that refreshes an OAuth token after `unauthorized` can likewise retry with the same key ([FCP-ERR-007](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/05-outcomes-and-errors.md#59-responses-a-host-does-not-recognise)).
 
 The key identifies one **visit** of one step. It is identical for every attempt of that visit and different for every other visit, including later passes through the same step in a loop.
 
@@ -1403,15 +1452,16 @@ Idempotency-Key: "7rWQe9bS1xk0tqGhM3yP2a"
 
 A recommended derivation: the first 22 characters of base64url(SHA-256(connection id + "\n" + `run_id` + "\n" + `step_id` + "\n" + `visit`)).
 
-- **[FCP-REL-002]** _(host · core)_ A host MUST send an `Idempotency-Key` header on every call, as a quoted structured-field string of at most 255 characters.
+- **[FCP-REL-002]** _(host · core)_ A host MUST send an `Idempotency-Key` header on every call, as a structured-field string ([RFC 9651](https://www.rfc-editor.org/rfc/rfc9651)) holding 1 to 255 characters between its quotes, each a printable ASCII character other than `"` and `\`, so that the key needs no escaping.
 - **[FCP-REL-003]** _(host · core)_ The key MUST be derived deterministically from the connection, `run_id`, `step_id` and `visit`, so that it is identical for every attempt of one visit and different for every other visit.
 - **[FCP-REL-004]** _(host · core)_ The key MUST NOT contain or reveal secrets or personal data.
-- **[FCP-REL-005]** _(system · core)_ For every action that is not read-only, a system MUST store the first complete response (status and body) to each key, with a fingerprint of the request, for at least 24 hours, scoped to the account of the credential.
+- **[FCP-REL-005]** _(system · core)_ For every action that is not read-only, a system MUST store the first final response (status and body, as defined in section 10.2) to each key, with a fingerprint of the request, for at least 24 hours, scoped to the account of the credential.
 - **[FCP-REL-006]** _(system · core)_ The fingerprint MUST cover the action id, `revision` and `input`, and MUST NOT cover `context` or `resume`, which may differ between attempts.
 - **[FCP-REL-007]** _(system · core)_ A request with a stored key and the same fingerprint MUST receive the stored response, and the effect MUST NOT happen again.
 - **[FCP-REL-008]** _(system · core)_ A request whose key belongs to a request still being processed MUST receive `in_flight` (409), and a request whose key was stored with a different fingerprint MUST receive `idempotency_mismatch` (422).
 - **[FCP-REL-009]** _(system · core)_ A system MUST answer `invalid_input` to a call of an action that is not read-only when the call has no `Idempotency-Key`.
 - **[FCP-REL-010]** _(system · core)_ A system MAY ignore `Idempotency-Key` on read-only actions.
+- **[FCP-REL-027]** _(system · core)_ A system MUST NOT store against a key a problem whose `retryable` is `true` or a problem of step 1 of section 4.2, so that a later request with that key and the same fingerprint is processed as if the key had not been seen.
 
 ## 10.3 Retries
 
@@ -1421,13 +1471,14 @@ A recommended derivation: the first 22 characters of base64url(SHA-256(connectio
 | What is never retried | declared outcomes of any class; problems with `retryable: false`; `invalid_response`, `undeclared_outcome` |
 | Backoff | exponential with full jitter: initial 1 s, factor 2, cap 30 s |
 | Server hint | `Retry-After` always wins over the computed delay |
-| Attempts on real-time channels | at most 3 in total, all within the deadline |
+| Attempts on real-time channels | at most 3 in total, all within the deadline (FCP-REL-028) |
 
 - **[FCP-REL-011]** _(host · core)_ A host MUST retry only transport failures and problems whose `retryable` is `true`, and MUST NOT retry a call that returned a declared outcome.
 - **[FCP-REL-012]** _(host · core)_ Every retry of a call MUST carry the same `Idempotency-Key` and the same body, except for `context.deadline_ms`.
 - **[FCP-REL-013]** _(host · core)_ A host MUST wait at least the `Retry-After` delay when a response gives one.
 - **[FCP-REL-014]** _(host · core)_ Without `Retry-After`, a host SHOULD space retries with exponential backoff and full jitter, starting at 1 second, doubling, and capped at 30 seconds.
 - **[FCP-REL-015]** _(host · core)_ A host MUST NOT start a retry that cannot complete before the step's deadline.
+- **[FCP-REL-028]** _(host · realtime)_ On a real-time channel, a host MUST make at most 3 attempts of a call in total, the first included, all within the step's deadline.
 
 ## 10.4 Deadlines
 
@@ -1456,6 +1507,8 @@ Hosts embed results in conversations and run state; the market's smallest common
 | Response larger than the host accepts | `error` (`response_too_large`) |
 | Destination refused by egress controls | `error` (`destination_blocked`) |
 | Resume for an expired, cancelled or used wait | 410 to the sender, plus an audit record |
+| Poll answered 410 before the wait expires | `error` (`gone`) ([6.3](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md#63-polling)) |
+| Final result by poll or push that fails its checks | `error` (`undeclared_outcome` or `invalid_response`); a push is answered 400 ([6.4](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md#64-push)) |
 | Duplicate resume or event | 200, no change |
 | Bad signature or stale timestamp | 401, no change |
 | Manifest unreachable or invalid | keep the last good copy, alert, block new publishes after `max-age` plus grace ([3.5](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/03-discover.md#35-validation-and-connection-creation-by-the-host)); live flows keep running |
@@ -1511,7 +1564,7 @@ Every action and every trigger has an integer `revision`. Saved flow versions an
 | Behaviour | `effects` widened (for example a read-only action now writes); latency class slowed; a context field becomes `required` |
 | Triggers | the payload changes as Output does; `subject` or `correlation` changed; `filter` narrowed |
 
-A deprecated revision carries `deprecated: true` and a `sunset` date (manifest check M13, [3.7](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/03-discover.md#37-manifest-checks)).
+A deprecated revision carries `deprecated: true` and a `sunset` date (manifest check M13, [3.7](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/03-discover.md#37-manifest-checks)). The deprecation is announced on the day the manifest first publishes the revision as deprecated with a `sunset` date. The sunset date is at least 12 months after the announcement and never moves earlier, though it may move later. The revision is served through the sunset date and answered with `unknown_revision` after it, so authors always have at least a year to upgrade.
 
 **Compatible changes** keep the revision: new optional input members; new output members; new `optional` outcomes; text and translations; new examples; looser input constraints; new context requests that are not `required`.
 
@@ -1523,8 +1576,8 @@ A deprecated revision carries `deprecated: true` and a `sunset` date (manifest c
 - **[FCP-VER-005]** _(system · core)_ A system MUST publish a new revision for any breaking change listed in section 11.2, and MUST NOT make such a change to an existing revision.
 - **[FCP-VER-006]** _(system · core)_ Revision numbers MUST increase, and a revision number MUST NOT be reused for a different declaration.
 - **[FCP-VER-007]** _(system · core)_ A system SHOULD name the successor of a deprecated revision in `replaced_by`.
-- **[FCP-VER-008]** _(system · core)_ A system MUST keep serving a deprecated revision until at least 12 months after the day it first announced the sunset date, and until the sunset date itself if that is later.
-- **[FCP-VER-009]** _(system · core)_ After the sunset date a system MUST answer calls to the retired revision with `unknown_revision`, listing current revisions in `supported_revisions`.
+- **[FCP-VER-008]** _(system · core)_ A system MUST set the `sunset` date of a deprecated revision at least 12 months after the day it first published the revision as deprecated, MUST NOT move an announced sunset date earlier, and MUST keep serving the revision through its sunset date.
+- **[FCP-VER-009]** _(system · core)_ After the sunset date a system MUST answer calls to the retired revision with `unknown_revision`, listing in `supported_revisions` the revisions of the action it still serves.
 - **[FCP-VER-010]** _(host · core)_ A host MUST pin every published flow version to the revisions of the actions and triggers it uses, and MUST NOT move a published flow version to a new revision automatically.
 - **[FCP-VER-011]** _(host · core)_ A host MUST warn the owners of flow versions that use a deprecated revision, and SHOULD show the `sunset` date and `replaced_by` target.
 - **[FCP-VER-012]** _(host · core)_ When an author upgrades a step to a new revision, a host MUST show which input members and outcomes changed, and MUST require every new non-optional outcome to be wired before publishing.
@@ -1639,13 +1692,13 @@ Generated by `npm run requirements`; do not edit by hand. `SHOULD` and `MAY` req
 
 | Level | System MUST | Host MUST | SHOULD | MAY | Total |
 |---|---:|---:|---:|---:|---:|
-| `core` | 50 | 81 | 24 | 2 | 147 |
-| `async` | 19 | 13 | 6 | 3 | 41 |
-| `triggers` | 16 | 10 | 7 | 3 | 36 |
+| `core` | 52 | 81 | 23 | 2 | 148 |
+| `async` | 19 | 16 | 6 | 3 | 44 |
+| `triggers` | 18 | 11 | 6 | 3 | 38 |
 | `options` | 6 | 3 | 1 | 1 | 11 |
 | `conversational` | 3 | 7 | 2 | 0 | 12 |
-| `realtime` | 2 | 2 | 1 | 0 | 5 |
-| `test_mode` | 5 | 2 | 0 | 1 | 8 |
+| `realtime` | 2 | 3 | 1 | 0 | 6 |
+| `test_mode` | 6 | 2 | 0 | 1 | 9 |
 | `worker_pull` | 2 | 4 | 0 | 0 | 6 |
 | `http_signatures` | 2 | 2 | 0 | 0 | 4 |
 | `mcp_binding` | 0 | 15 | 1 | 1 | 17 |
@@ -1654,19 +1707,19 @@ Requirements that apply to both roles appear in both lists.
 
 ### Level `core`
 
-#### System MUST (50)
+#### System MUST (52)
 
 | ID | Chapter | Requirement |
 |---|---|---|
 | FCP-DISC-001 | [02-data-model](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/02-data-model.md) | Every FCP document and message body MUST be JSON ([RFC 8259](https://www.rfc-editor.org/rfc/rfc8259)) encoded as UTF-8. |
 | FCP-DISC-011 | [02-data-model](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/02-data-model.md) | In input, output and payload schemas, amounts of money MUST use the shared `money` object (never a floating-point number), phone numbers MUST be E.164 strings with `"format": "e164"`, instants MUST be RFC 3339 date-times with an offset, calendar dates RFC 3339 full-dates, and time zones IANA names. |
-| FCP-DISC-012 | [02-data-model](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/02-data-model.md) | Every action MUST declare the latency class that its synchronous answer meets at the 99th percentile. |
+| FCP-DISC-012 | [02-data-model](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/02-data-model.md) | Every action MUST declare the latency class within which its final outcome is known at the 99th percentile, measured from receiving the call; for an action that answers with a pending outcome, this is the time until the operation's final outcome, not the time to the HTTP 202 answer. |
 | FCP-DISC-014 | [03-discover](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/03-discover.md) | A system MUST serve its manifest over HTTPS at a stable URL. |
 | FCP-DISC-016 | [03-discover](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/03-discover.md) | A manifest MUST validate against `manifest.schema.json` and pass every manifest check of section 3.7. |
 | FCP-DISC-017 | [03-discover](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/03-discover.md) | The manifest response MUST carry `Content-Type: application/json`, an `ETag` and a `Cache-Control` header with `max-age`. |
 | FCP-DISC-019 | [03-discover](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/03-discover.md) | Arrays in the manifest MUST keep the same order across fetches while their content is unchanged. |
 | FCP-DISC-022 | [03-discover](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/03-discover.md) | A manifest MUST NOT exceed 1 MiB (1,048,576 bytes); a system whose full declarations would exceed it MUST list actions as summaries with `href`. |
-| FCP-DISC-023 | [03-discover](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/03-discover.md) | A detail document served at `href` MUST validate against `action.schema.json`, pass the manifest checks that apply to an action, carry the same `id` and `revision` as its summary, and be served with an `ETag` and `Cache-Control`. |
+| FCP-DISC-023 | [03-discover](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/03-discover.md) | A detail document served at `href` MUST validate against `action.schema.json`, pass the manifest checks that apply to an action, carry the same `id` and `revision` as its summary, and be served, like the manifest, with `Content-Type: application/json`, an `ETag` and a `Cache-Control` header with `max-age`. |
 | FCP-DISC-029 | [03-discover](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/03-discover.md) | When the manifest varies by credentials or by `Accept-Language`, the response MUST include a `Vary` header naming those request headers, and when it varies by credentials it MUST be marked `Cache-Control: private`. |
 | FCP-CALL-005 | [04-call](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/04-call.md) | A system MUST accept calls at `POST {base_url}/actions/{action_id}` for every action revision its manifest lists. |
 | FCP-CALL-006 | [04-call](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/04-call.md) | A system MUST validate `input` against the requested revision's input schema and answer `invalid_input` when it does not validate. |
@@ -1681,25 +1734,27 @@ Requirements that apply to both roles appear in both lists.
 | FCP-OUT-010 | [05-outcomes-and-errors](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/05-outcomes-and-errors.md) | A system MUST NOT return an outcome declared with `enabled_by` unless the member it points to is `true` in the request, or absent with a schema `default` of `true`. |
 | FCP-ERR-001 | [05-outcomes-and-errors](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/05-outcomes-and-errors.md) | A system MUST report each technical problem as `application/problem+json` with a body that validates against `problem.schema.json`, whose `type` is one of the system problem types of Appendix A, and with the HTTP status Appendix A fixes for that type. |
 | FCP-ERR-002 | [05-outcomes-and-errors](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/05-outcomes-and-errors.md) | A system MUST send `Retry-After` with `rate_limited` and `unavailable`. |
-| FCP-ERR-003 | [05-outcomes-and-errors](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/05-outcomes-and-errors.md) | `unsupported_version` MUST list `supported_versions`, and `partial_failure` MUST list in `not_undone` every effect that happened and was not undone. |
+| FCP-ERR-003 | [05-outcomes-and-errors](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/05-outcomes-and-errors.md) | `unsupported_version` MUST list `supported_versions`, `unknown_revision` MUST list in `supported_revisions` every revision of the action that the system serves, and `partial_failure` MUST list in `not_undone` every effect that happened and was not undone. |
+| FCP-ERR-005 | [05-outcomes-and-errors](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/05-outcomes-and-errors.md) | A system MUST report an unexpected internal failure as `unavailable` only when a retry with the same Idempotency-Key is safe because no effect of the request remains, and MUST report it as `partial_failure` when an effect may have been partly applied. |
 | FCP-SEC-001 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | Every FCP request and delivery MUST use HTTPS with TLS 1.2 or later and certificate validation, and plaintext HTTP MUST NOT be used. |
 | FCP-SEC-010 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | Auth type `none` MUST be used only for test-mode calls to a system that lists `test_mode`. |
 | FCP-SEC-011 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | A system MUST accept only credentials it issued (for OAuth, only access tokens issued for itself as the audience), and MUST scope each credential to one account. |
 | FCP-SEC-014 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | A system MUST let an account owner rotate credentials and signing secrets without downtime. |
 | FCP-SEC-015 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | Every URL a system gives a host for a connection (`status_url`, subscription `Location`, action `href`) MUST have the same origin as `base_url`. |
 | FCP-SEC-029 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | A system MUST declare effects truthfully, and an action declared `["reads"]` MUST NOT change any state that another call could observe. |
-| FCP-REL-001 | [10-reliability](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/10-reliability.md) | Both roles MUST assume at-least-once delivery of calls, resumes and events, and receivers MUST deduplicate them by Idempotency-Key, `webhook-id` or event `id`. |
-| FCP-REL-005 | [10-reliability](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/10-reliability.md) | For every action that is not read-only, a system MUST store the first complete response (status and body) to each key, with a fingerprint of the request, for at least 24 hours, scoped to the account of the credential. |
+| FCP-REL-001 | [10-reliability](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/10-reliability.md) | Both roles MUST assume at-least-once delivery of calls, resumes and events, and receivers MUST deduplicate them by Idempotency-Key, `webhook-id`, or event `source` and `id`. |
+| FCP-REL-005 | [10-reliability](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/10-reliability.md) | For every action that is not read-only, a system MUST store the first final response (status and body, as defined in section 10.2) to each key, with a fingerprint of the request, for at least 24 hours, scoped to the account of the credential. |
 | FCP-REL-006 | [10-reliability](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/10-reliability.md) | The fingerprint MUST cover the action id, `revision` and `input`, and MUST NOT cover `context` or `resume`, which may differ between attempts. |
 | FCP-REL-007 | [10-reliability](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/10-reliability.md) | A request with a stored key and the same fingerprint MUST receive the stored response, and the effect MUST NOT happen again. |
 | FCP-REL-008 | [10-reliability](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/10-reliability.md) | A request whose key belongs to a request still being processed MUST receive `in_flight` (409), and a request whose key was stored with a different fingerprint MUST receive `idempotency_mismatch` (422). |
 | FCP-REL-009 | [10-reliability](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/10-reliability.md) | A system MUST answer `invalid_input` to a call of an action that is not read-only when the call has no `Idempotency-Key`. |
+| FCP-REL-027 | [10-reliability](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/10-reliability.md) | A system MUST NOT store against a key a problem whose `retryable` is `true` or a problem of step 1 of section 4.2, so that a later request with that key and the same fingerprint is processed as if the key had not been seen. |
 | FCP-VER-002 | [11-versioning-and-extensions](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/11-versioning-and-extensions.md) | A system MUST answer `unsupported_version` (400), listing every version it supports in `supported_versions`, when a request's `FCP-Version` is missing or not supported. |
 | FCP-VER-003 | [11-versioning-and-extensions](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/11-versioning-and-extensions.md) | Resumes and event deliveries MUST carry the `FCP-Version` of the connection. |
 | FCP-VER-005 | [11-versioning-and-extensions](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/11-versioning-and-extensions.md) | A system MUST publish a new revision for any breaking change listed in section 11.2, and MUST NOT make such a change to an existing revision. |
 | FCP-VER-006 | [11-versioning-and-extensions](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/11-versioning-and-extensions.md) | Revision numbers MUST increase, and a revision number MUST NOT be reused for a different declaration. |
-| FCP-VER-008 | [11-versioning-and-extensions](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/11-versioning-and-extensions.md) | A system MUST keep serving a deprecated revision until at least 12 months after the day it first announced the sunset date, and until the sunset date itself if that is later. |
-| FCP-VER-009 | [11-versioning-and-extensions](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/11-versioning-and-extensions.md) | After the sunset date a system MUST answer calls to the retired revision with `unknown_revision`, listing current revisions in `supported_revisions`. |
+| FCP-VER-008 | [11-versioning-and-extensions](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/11-versioning-and-extensions.md) | A system MUST set the `sunset` date of a deprecated revision at least 12 months after the day it first published the revision as deprecated, MUST NOT move an announced sunset date earlier, and MUST keep serving the revision through its sunset date. |
+| FCP-VER-009 | [11-versioning-and-extensions](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/11-versioning-and-extensions.md) | After the sunset date a system MUST answer calls to the retired revision with `unknown_revision`, listing in `supported_revisions` the revisions of the action it still serves. |
 | FCP-VER-013 | [11-versioning-and-extensions](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/11-versioning-and-extensions.md) | A receiver MUST ignore object members it does not recognise in manifests, messages and problem details; this does not apply to an instance checked against a schema its sender declared closed, such as an output whose outcome schema sets `additionalProperties` to `false`. |
 | FCP-VER-014 | [11-versioning-and-extensions](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/11-versioning-and-extensions.md) | A receiver MUST NOT fail on an unknown value of an open vocabulary (effects, capabilities, context fields, auth types), and a host MUST NOT offer an auth type it does not know. |
 | FCP-VER-016 | [11-versioning-and-extensions](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/11-versioning-and-extensions.md) | Extension data MUST be placed only in `ext` objects, keyed by the extension's reverse-DNS id, and extension vocabulary values (effects, capabilities, context fields, auth types) MUST be reverse-DNS names. |
@@ -1737,7 +1792,7 @@ Requirements that apply to both roles appear in both lists.
 | FCP-CALL-012 | [04-call](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/04-call.md) | `visit` MUST be 1 on a run's first entry into a step and MUST increase by one on every later entry into the same step in the same run. |
 | FCP-CALL-013 | [04-call](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/04-call.md) | `run_id` and `step_id` MUST be opaque identifiers that contain no personal data and no secrets. |
 | FCP-CALL-014 | [04-call](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/04-call.md) | `deadline_ms` MUST be the time left, when the request is sent, before the host stops waiting for this call. |
-| FCP-CALL-015 | [04-call](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/04-call.md) | A host MUST NOT include any context member other than the core members and the fields the action requests that the host's policy permits it to send. |
+| FCP-CALL-015 | [04-call](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/04-call.md) | A host MUST NOT include any context member other than the core members and the fields the action requests that the host's policy permits it to send; `contact.ref` counts as requested whenever the action requests any `contact` field. |
 | FCP-CALL-018 | [04-call](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/04-call.md) | A host MUST NOT offer an action for use in a flow when it cannot send a context field that the action marks `required`. |
 | FCP-OUT-006 | [05-outcomes-and-errors](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/05-outcomes-and-errors.md) | A host MUST render every action as a step whose exits are its effective outcomes plus the reserved exits `error` and `timeout`. |
 | FCP-OUT-007 | [05-outcomes-and-errors](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/05-outcomes-and-errors.md) | A host MUST NOT allow a flow version to be published while the exit of a non-optional effective outcome is unwired. |
@@ -1747,12 +1802,12 @@ Requirements that apply to both roles appear in both lists.
 | FCP-OUT-013 | [05-outcomes-and-errors](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/05-outcomes-and-errors.md) | A host MUST NOT guess an exit: a result that fails a check MUST take the `error` exit with `undeclared_outcome` or `invalid_response`, and MUST NOT be retried. |
 | FCP-OUT-014 | [05-outcomes-and-errors](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/05-outcomes-and-errors.md) | A host MUST map output members into flow variables only through JSON Pointers ([RFC 6901](https://www.rfc-editor.org/rfc/rfc6901)) into the validated output. |
 | FCP-OUT-015 | [05-outcomes-and-errors](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/05-outcomes-and-errors.md) | On the `error` exit a host MUST make the problem type's short name available to the flow, and on the `timeout` exit of an action that is not read-only it MUST indicate that the effect may have happened. |
-| FCP-ERR-006 | [05-outcomes-and-errors](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/05-outcomes-and-errors.md) | A host MUST handle responses that are not a recognised FCP result or problem as section 5.9 specifies. |
+| FCP-ERR-006 | [05-outcomes-and-errors](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/05-outcomes-and-errors.md) | A host MUST handle a response that is neither a result (section 5.7) nor a recognised problem body (section 5.9) as the table of section 5.9 specifies. |
 | FCP-ERR-008 | [05-outcomes-and-errors](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/05-outcomes-and-errors.md) | A host MUST expose host-side problem types only on the `error` exit and MUST NOT send them to a system. |
 | FCP-SEC-001 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | Every FCP request and delivery MUST use HTTPS with TLS 1.2 or later and certificate validation, and plaintext HTTP MUST NOT be used. |
 | FCP-SEC-002 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | A host MUST send every outbound FCP request (manifest, detail document, call, options, status, cancel, subscription, OAuth token) through egress controls that resolve every A and AAAA record of the destination and refuse the request if any resolved address, after canonicalising IPv4-mapped, IPv4-compatible and NAT64 forms, falls in a blocked range of section 9.3. |
 | FCP-SEC-003 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | A host MUST connect only to an address it validated, without a second name lookup, and MUST NOT follow HTTP redirects. |
-| FCP-SEC-004 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | In live mode a host MUST connect only to port 443. |
+| FCP-SEC-004 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | In live mode a host MUST connect only to port 443, and MUST give systems a `resume.url` or subscription `url` only on port 443. |
 | FCP-SEC-005 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | A host MUST refuse to create a connection whose manifest or `base_url` fails egress controls, and MUST report a call refused by egress controls as `destination_blocked` on the `error` exit. |
 | FCP-SEC-008 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | For `api_key`, a host MUST send the key only in the declared header, preceded by `prefix` when one is declared. |
 | FCP-SEC-009 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | For `oauth2_client_credentials`, a host MUST obtain access tokens from `token_url` with the client credentials grant and the declared scopes, MUST cache each token until shortly before it expires, and MUST use it only with the system whose manifest declared that `token_url`. |
@@ -1766,8 +1821,8 @@ Requirements that apply to both roles appear in both lists.
 | FCP-SEC-030 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | A host MUST display manifest text as plain text, never as markup, and MUST treat it as untrusted data rather than as instructions to any person or automated assistant. |
 | FCP-SEC-031 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | A host MUST keep an append-only audit record of every call, resume and event, holding at least the time, tenant, connection, action or trigger and its revision, run and step, Idempotency-Key or event id, outcome or problem type, signature verification result, and trace id. |
 | FCP-SEC-032 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | Audit records MUST NOT contain request or response bodies unless an administrator enables it, and then MUST apply `x-fcp-sensitive` masking. |
-| FCP-REL-001 | [10-reliability](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/10-reliability.md) | Both roles MUST assume at-least-once delivery of calls, resumes and events, and receivers MUST deduplicate them by Idempotency-Key, `webhook-id` or event `id`. |
-| FCP-REL-002 | [10-reliability](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/10-reliability.md) | A host MUST send an `Idempotency-Key` header on every call, as a quoted structured-field string of at most 255 characters. |
+| FCP-REL-001 | [10-reliability](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/10-reliability.md) | Both roles MUST assume at-least-once delivery of calls, resumes and events, and receivers MUST deduplicate them by Idempotency-Key, `webhook-id`, or event `source` and `id`. |
+| FCP-REL-002 | [10-reliability](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/10-reliability.md) | A host MUST send an `Idempotency-Key` header on every call, as a structured-field string ([RFC 9651](https://www.rfc-editor.org/rfc/rfc9651)) holding 1 to 255 characters between its quotes, each a printable ASCII character other than `"` and `\`, so that the key needs no escaping. |
 | FCP-REL-003 | [10-reliability](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/10-reliability.md) | The key MUST be derived deterministically from the connection, `run_id`, `step_id` and `visit`, so that it is identical for every attempt of one visit and different for every other visit. |
 | FCP-REL-004 | [10-reliability](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/10-reliability.md) | The key MUST NOT contain or reveal secrets or personal data. |
 | FCP-REL-011 | [10-reliability](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/10-reliability.md) | A host MUST retry only transport failures and problems whose `retryable` is `true`, and MUST NOT retry a call that returned a declared outcome. |
@@ -1802,7 +1857,7 @@ Requirements that apply to both roles appear in both lists.
 | ID | Chapter | Requirement |
 |---|---|---|
 | FCP-OUT-004 | [05-outcomes-and-errors](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/05-outcomes-and-errors.md) | A pending outcome MUST declare `resolves_to`, a non-empty list of success or negative outcomes of the same action, and no other outcome may declare `resolves_to`; a system MUST NOT add `resolves_to` to a success or negative outcome. |
-| FCP-OUT-005 | [05-outcomes-and-errors](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/05-outcomes-and-errors.md) | An action whose latency class is `deferred` MUST declare a pending outcome. |
+| FCP-OUT-005 | [05-outcomes-and-errors](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/05-outcomes-and-errors.md) | An action whose latency class is `deferred`, meaning its final outcome can take hours or days ([2.10](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/02-data-model.md#210-latency-classes)), MUST declare a pending outcome. |
 | FCP-RES-001 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | A system that declares any pending outcome MUST list `async` in its `capabilities`. |
 | FCP-RES-002 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | A pending result MUST include `operation` with `id`, `status_url`, `poll_after_s` and `expires_at`. |
 | FCP-RES-003 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | When a system cannot reach a final outcome within `context.deadline_ms` for an action that declares a pending outcome, it MUST return the pending result before the deadline. |
@@ -1816,12 +1871,12 @@ Requirements that apply to both roles appear in both lists.
 | FCP-RES-017 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | A system MUST NOT send a resume after `resume.expires_at`, as extended by heartbeats the host granted. |
 | FCP-RES-018 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | Retries of one resume delivery MUST reuse its `webhook-id`, and a system MUST stop retrying on any 2xx, 400, 401, 403, 404 or 410 reply, and no later than 72 hours after the first attempt. |
 | FCP-RES-026 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | A system that does not support cancellation MUST answer `DELETE {status_url}` with 405, and after a cancellation it accepted MUST NOT deliver a resume for that operation. |
-| FCP-SEC-006 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | A system MUST apply the egress controls of section 9.3 before sending anything to a host-supplied `resume.url`. |
+| FCP-SEC-006 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | A system MUST apply the egress controls of section 9.3, including port 443 only in live mode, before sending anything to a host-supplied `resume.url`. |
 | FCP-SEC-017 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | A system MUST sign every resume and heartbeat with Standard Webhooks v1: `webhook-id`, `webhook-timestamp` in Unix seconds, and `webhook-signature` holding `v1,` plus the base64 HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{raw body}` keyed with the connection's signing secret. |
 | FCP-SEC-019 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | A signing secret MUST consist of at least 24 random bytes, written `whsec_` followed by their base64 encoding, and MUST be issued per connection and shown to the account owner only once. |
 | FCP-SEC-020 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | While a signing secret is being rotated, a system MUST sign each message with both the old and the new secret, as space-separated signatures, for an overlap of at most 7 days. |
 
-#### Host MUST (13)
+#### Host MUST (16)
 
 | ID | Chapter | Requirement |
 |---|---|---|
@@ -1829,9 +1884,12 @@ Requirements that apply to both roles appear in both lists.
 | FCP-RES-006 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | A host MUST mint a new resume token for every wait, with at least 128 bits of entropy, bound to the tenant, connection, run, step and visit, valid for one final result only, expiring with the wait, and never accepted as a credential for anything else. |
 | FCP-RES-007 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | `resume.url` MUST be an https endpoint of the host dedicated to the connection. |
 | FCP-RES-014 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | A host MUST support polling `status_url` and MUST NOT poll before `poll_after_s`, or the latest `Retry-After`, has elapsed. |
+| FCP-RES-033 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | When `GET {status_url}` answers 410 `gone` before the wait has reached its expiry, a host MUST end the wait on the `error` exit with the problem type `gone`. |
 | FCP-RES-020 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | A host MUST accept resume POSTs at `resume.url` and answer them as the table of section 6.4 specifies. |
 | FCP-RES-021 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | The first final result a host accepts for a wait, by poll or by push, MUST decide the exit; later results MUST NOT change the run. |
+| FCP-RES-032 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | A host MUST check every final result it receives for a wait, by poll or by push, in this order: the envelope validates against its schema (`operation-status.schema.json#/$defs/final` for a poll, `resume-request.schema.json#/$defs/final` for a push), the outcome is in the pending outcome's `resolves_to`, and the output validates against that outcome's schema; when a check fails it MUST end the wait on the `error` exit with `undeclared_outcome` for the second check and `invalid_response` for the others, and MUST answer such a push with 400 `invalid_input`. |
 | FCP-RES-023 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | A host MUST answer a valid heartbeat with 200 and the expiry it granted, which MUST NOT exceed the host's maximum wait. |
+| FCP-RES-034 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | A host MUST answer a heartbeat whose signature or timestamp fails verification with 401 `unauthorized`, and one whose token is unknown, expired, cancelled or already used for a final result with 410 `gone`, checking the signature first and changing nothing in either case. |
 | FCP-RES-027 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | A host MUST store waits and their timers durably, so that a restart neither loses a wait nor skips its expiry. |
 | FCP-RES-028 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | A host MUST take the `timeout` exit when a wait reaches its expiry without a final result. |
 | FCP-RES-030 | [06-resume](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md) | A host MUST support holding a step on a pending result until a final outcome or the expiry, with the pending outcome's `resolves_to` outcomes as the step's exits. |
@@ -1841,7 +1899,7 @@ Requirements that apply to both roles appear in both lists.
 
 ### Level `triggers`
 
-#### System MUST (16)
+#### System MUST (18)
 
 | ID | Chapter | Requirement |
 |---|---|---|
@@ -1855,27 +1913,30 @@ Requirements that apply to both roles appear in both lists.
 | FCP-TRG-012 | [07-triggers](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/07-triggers.md) | A system MUST deliver each event with `POST` to the subscription `url`, as `Content-Type: application/cloudevents+json`, with `FCP-Version`, a Standard Webhooks signature, and a body that validates against `event.schema.json#/$defs/webhook`. |
 | FCP-TRG-013 | [07-triggers](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/07-triggers.md) | In each event, `type` MUST be the trigger type, `fcprevision` the subscribed revision, `fcpsubscription` the subscription id, `data` MUST validate against that revision's payload schema, and `subject` MUST be the string form of the payload member named by the trigger's `subject` pointer. |
 | FCP-TRG-014 | [07-triggers](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/07-triggers.md) | An event `id` MUST be unique per `source` and stable across delivery retries, and the `webhook-id` header MUST equal it. |
+| FCP-TRG-015 | [07-triggers](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/07-triggers.md) | An event's `source` MUST be the system's `base_url`, exactly as the manifest gives it. |
 | FCP-TRG-019 | [07-triggers](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/07-triggers.md) | A system MUST NOT retry a delivery more than 72 hours after its first attempt, or after a 400, 401, 403, 404 or 410 reply. |
 | FCP-TRG-020 | [07-triggers](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/07-triggers.md) | On a 410 reply a system MUST delete the subscription. |
 | FCP-TRG-031 | [07-triggers](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/07-triggers.md) | For a trigger that lists `poll`, a system MUST serve `GET {base_url}/events?trigger={type}&cursor={cursor}&limit={n}` with a body that validates against `event-page.schema.json`. |
 | FCP-TRG-032 | [07-triggers](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/07-triggers.md) | The poll endpoint MUST return `next_cursor` even when no events are available, and MUST return the same events for the same cursor while it retains them. |
-| FCP-SEC-007 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | A system MUST apply the egress controls of section 9.3 before sending anything to a host-supplied subscription `url`. |
+| FCP-SEC-007 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | A system MUST apply the egress controls of section 9.3, including port 443 only in live mode, before sending anything to a host-supplied subscription `url`. |
 | FCP-SEC-018 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | A system MUST sign every event delivery as FCP-SEC-017 specifies for resumes. |
+| FCP-SEC-034 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | A system that delivers events MUST meet FCP-SEC-019 and FCP-SEC-020 for the signing secrets it signs them with. |
 
-#### Host MUST (10)
+#### Host MUST (11)
 
 | ID | Chapter | Requirement |
 |---|---|---|
 | FCP-TRG-010 | [07-triggers](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/07-triggers.md) | A host MUST subscribe to each trigger a published flow uses, with a `url` unique to the connection and the subscription, and MUST renew the subscription before its `expires_at`. |
-| FCP-TRG-021 | [07-triggers](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/07-triggers.md) | A host MUST verify each delivery's signature and timestamp ([9.7](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md#97-signing-system-to-host-messages)) before acting on it, and answer 401 when verification fails. |
-| FCP-TRG-022 | [07-triggers](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/07-triggers.md) | A host MUST deduplicate deliveries by event `id` for at least 72 hours, answering a duplicate with 200 and the original acknowledgement and acting on nothing. |
+| FCP-TRG-021 | [07-triggers](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/07-triggers.md) | A host MUST verify each delivery's signature and timestamp ([9.7](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md#97-signing-system-to-host-messages)) before any other check of section 7.4 and before acting on it, and answer 401 when verification fails or the delivery URL belongs to no connection whose secrets it holds. |
+| FCP-TRG-022 | [07-triggers](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/07-triggers.md) | A host MUST deduplicate deliveries by the pair of event `source` and `id`, separately for each subscription (for polled events, for each connection and trigger), for at least 72 hours, answering a duplicate of an accepted delivery with 200 and the original acknowledgement and acting on nothing. |
 | FCP-TRG-023 | [07-triggers](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/07-triggers.md) | A host MUST validate `data` against the payload schema of the revision in `fcprevision`, answering 400 (`invalid_input`) and acting on nothing when it does not validate. |
-| FCP-TRG-024 | [07-triggers](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/07-triggers.md) | A host MUST answer 410 (`gone`) to deliveries for a subscription it no longer uses. |
+| FCP-TRG-024 | [07-triggers](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/07-triggers.md) | A host MUST answer 410 (`gone`) to a delivery that passed verification but is for a subscription it no longer uses. |
 | FCP-TRG-025 | [07-triggers](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/07-triggers.md) | A host MUST answer every accepted delivery with 200 and a body that validates against `event-ack.schema.json`, whose `result` is `woke` if it woke a waiting run, otherwise `started` if it started a run, otherwise `ignored`. |
 | FCP-TRG-027 | [07-triggers](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/07-triggers.md) | A host MUST wake a waiting run only when the event's `type` equals the wait's trigger type and the value at the wait's correlation pointer in `data` equals the stored value (JSON equality). |
 | FCP-TRG-028 | [07-triggers](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/07-triggers.md) | A host MUST either refuse to publish a flow that could hold two waits on the same trigger type, pointer and value at once, or wake only the earliest such wait and document that rule. |
 | FCP-TRG-029 | [07-triggers](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/07-triggers.md) | A host MUST NOT assume that events arrive in the order they happened. |
-| FCP-TRG-034 | [07-triggers](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/07-triggers.md) | A host that polls for events MUST apply the checks of section 7.4 to them, except signature verification. |
+| FCP-TRG-034 | [07-triggers](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/07-triggers.md) | A host that polls for events MUST apply the checks of section 7.4 to them, except signature verification and the subscription check. |
+| FCP-SEC-035 | [09-security](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md) | A host that receives events MUST meet FCP-SEC-021, FCP-SEC-022 and FCP-SEC-023 for event deliveries, and SHOULD meet FCP-SEC-024. |
 
 ### Level `options`
 
@@ -1929,24 +1990,26 @@ Requirements that apply to both roles appear in both lists.
 | FCP-PROF-013 | [13-profiles](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md) | A system that claims `realtime` MUST answer calls to its `instant` actions within 1 second and to its `interactive` actions within 3 seconds at the 99th percentile, measured from receiving the request to sending the last byte of the response. |
 | FCP-PROF-014 | [13-profiles](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md) | For an action that declares a pending outcome, a system that claims `realtime` MUST return the pending result within 3 seconds whenever it cannot return a final outcome within that time. |
 
-#### Host MUST (2)
+#### Host MUST (3)
 
 | ID | Chapter | Requirement |
 |---|---|---|
+| FCP-REL-028 | [10-reliability](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/10-reliability.md) | On a real-time channel, a host MUST make at most 3 attempts of a call in total, the first included, all within the step's deadline. |
 | FCP-PROF-015 | [13-profiles](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md) | On a real-time channel, a host MUST NOT offer an action whose latency class is `slow` or `deferred` unless the action declares a pending outcome. |
 | FCP-PROF-016 | [13-profiles](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md) | On a real-time channel, a host MUST set `deadline_ms` to at most 5000 for the whole step, retries included. |
 
 ### Level `test_mode`
 
-#### System MUST (5)
+#### System MUST (6)
 
 | ID | Chapter | Requirement |
 |---|---|---|
 | FCP-PROF-018 | [13-profiles](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md) | A system that claims `test_mode` MUST accept `context.mode` `"test"` on every action, and a test-mode call MUST NOT cause any real-world effect: no money moved, no person contacted, no change visible to live calls. |
 | FCP-PROF-019 | [13-profiles](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md) | In test mode a system MUST validate input and answer outcomes, outputs and problems exactly as the live rules of this specification require. |
-| FCP-PROF-020 | [13-profiles](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md) | When `context.test_outcome` names an outcome that is enabled for the input, a system MUST answer with that outcome; when it names anything else, the system MUST answer `invalid_input`. |
+| FCP-PROF-020 | [13-profiles](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md) | When `context.test_outcome` names an outcome that is enabled for the input, a system MUST answer with that outcome, or, when the outcome is in the `resolves_to` of a pending outcome, as FCP-PROF-036 specifies; when it names anything else, the system MUST answer `invalid_input`. |
 | FCP-PROF-021 | [13-profiles](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md) | A system MUST keep stored idempotency responses for test mode separate from those for live mode. |
 | FCP-PROF-024 | [13-profiles](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md) | Events of a subscription created with `mode` `"test"` MUST carry `fcpmode` `"test"`, and a system MUST NOT send test events to a live subscription. |
+| FCP-PROF-036 | [13-profiles](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md) | When `context.test_outcome` names an outcome that is enabled for the input and listed in the `resolves_to` of a pending outcome, a system MUST answer with that pending outcome and an operation whose `poll_after_s` is at most 10, and MUST give the operation the named final outcome within those seconds, so that the first poll after `poll_after_s`, and any resume push, carries it. |
 
 #### Host MUST (2)
 
@@ -2005,7 +2068,7 @@ None.
 | FCP-MCP-004 | [14-mcp-binding](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/14-mcp-binding.md) | A gateway MUST report problems, including host-side problem types, as a tool result with `isError` set to `true` and the problem's `type`, `title` and `detail` as text, and MUST NOT turn a problem into an outcome. |
 | FCP-MCP-005 | [14-mcp-binding](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/14-mcp-binding.md) | A gateway MUST apply the checks of section 5.7 to every result before returning it to the MCP client. |
 | FCP-MCP-006 | [14-mcp-binding](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/14-mcp-binding.md) | A gateway MUST put the action's `revision`, `effects`, `latency` and outcome classes in the tool's `_meta` under the `org.flowconnectprotocol/` prefix. |
-| FCP-MCP-007 | [14-mcp-binding](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/14-mcp-binding.md) | A gateway MUST remove members marked `x-fcp-secret` or `x-fcp-static` from the `inputSchema` and supply their values from its own configuration of the connection. |
+| FCP-MCP-007 | [14-mcp-binding](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/14-mcp-binding.md) | A gateway MUST remove from the `inputSchema` every member marked `x-fcp-secret` or `x-fcp-static` and every member referenced by an outcome's `per_item_of` or `enabled_by`, and supply their values from its own configuration of the connection. |
 | FCP-MCP-008 | [14-mcp-binding](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/14-mcp-binding.md) | A gateway MUST build `context` itself, with a `run_id` per MCP session, a `step_id` per tool, and a `visit` that counts that tool's calls within the session, and MUST NOT accept context values from the model. |
 | FCP-MCP-009 | [14-mcp-binding](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/14-mcp-binding.md) | A gateway MUST derive a new Idempotency-Key for every MCP tool call and reuse it for the gateway's own retries of that call. |
 | FCP-MCP-010 | [14-mcp-binding](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/14-mcp-binding.md) | A gateway MUST send conversational context fields only under the rules of [13.1](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md#131-conversational), as configured for the connection, never because a model asked for them. |
@@ -2050,6 +2113,8 @@ An action requests these fields in its `context` list; the host sends them only 
 ```
 
 `contact.ref` is the default way for a system to recognise a returning person without receiving personal data. Phone numbers and names are sent only when an action asks for them, says why, and the host's tenant allows it.
+
+`contact` travels as one object, and `contact.ref` is always part of it. An action that requests `contact.phone` or `contact.name` therefore also receives `contact.ref`; that is part of the requested field, not extra context ([FCP-CALL-015](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/04-call.md#43-context)).
 
 - **[FCP-PROF-001]** _(system · conversational)_ A system whose actions request any conversational context field MUST list `conversational` in its `capabilities`.
 - **[FCP-PROF-002]** _(host · conversational)_ A host that implements `conversational` MUST be able to send `channel`, `contact.ref`, `contact.phone` and `contact.name` when an action requests them and the tenant's policy permits it.
@@ -2112,6 +2177,8 @@ For voice calls, USSD sessions and live screens, where a person waits in silence
 
 Flow authors need to try a flow end to end without moving money, messaging real people or booking real slots. In test mode a system validates everything as in live mode and produces outputs of the same shape, but does nothing real.
 
+`context.test_outcome` lets a test run choose the outcome. For an action with a pending outcome it names the **final** outcome the test should reach: the system answers at once with the pending outcome (HTTP 202) and resolves the operation to the named outcome within a few seconds, so one test run exercises the wait as well as the exit. Naming the pending outcome itself gives a pending result whose final outcome the system chooses.
+
 ```json
 "context": {
   "run_id": "run_T3st9", "step_id": "book", "visit": 1,
@@ -2123,12 +2190,13 @@ Flow authors need to try a flow end to end without moving money, messaging real 
 
 - **[FCP-PROF-018]** _(system · test_mode)_ A system that claims `test_mode` MUST accept `context.mode` `"test"` on every action, and a test-mode call MUST NOT cause any real-world effect: no money moved, no person contacted, no change visible to live calls.
 - **[FCP-PROF-019]** _(system · test_mode)_ In test mode a system MUST validate input and answer outcomes, outputs and problems exactly as the live rules of this specification require.
-- **[FCP-PROF-020]** _(system · test_mode)_ When `context.test_outcome` names an outcome that is enabled for the input, a system MUST answer with that outcome; when it names anything else, the system MUST answer `invalid_input`.
+- **[FCP-PROF-020]** _(system · test_mode)_ When `context.test_outcome` names an outcome that is enabled for the input, a system MUST answer with that outcome, or, when the outcome is in the `resolves_to` of a pending outcome, as FCP-PROF-036 specifies; when it names anything else, the system MUST answer `invalid_input`.
 - **[FCP-PROF-021]** _(system · test_mode)_ A system MUST keep stored idempotency responses for test mode separate from those for live mode.
 - **[FCP-PROF-022]** _(system · test_mode)_ A system MAY issue credentials that are valid only for test mode, and MUST answer `forbidden` when they are used for a live call.
 - **[FCP-PROF-023]** _(host · test_mode)_ A host MUST send `mode` `"test"` only from test runs and only to systems that list `test_mode`, and MUST NOT send `test_outcome` in live mode.
 - **[FCP-PROF-024]** _(system · test_mode)_ Events of a subscription created with `mode` `"test"` MUST carry `fcpmode` `"test"`, and a system MUST NOT send test events to a live subscription.
 - **[FCP-PROF-025]** _(host · test_mode)_ A host MUST NOT let a test-mode event start or wake a live run, nor a live event a test run.
+- **[FCP-PROF-036]** _(system · test_mode)_ When `context.test_outcome` names an outcome that is enabled for the input and listed in the `resolves_to` of a pending outcome, a system MUST answer with that pending outcome and an operation whose `poll_after_s` is at most 10, and MUST give the operation the named final outcome within those seconds, so that the first poll after `poll_after_s`, and any resume push, carries it.
 
 ## 13.4 `worker_pull` (provisional)
 
@@ -2191,7 +2259,7 @@ This chapter defines that mapping for a **gateway**: software that holds FCP con
 | Action (current revision) | Tool |
 | `id` | Tool `name` (with an optional prefix in aggregating servers) |
 | `title`, `description` | Tool `title`, `description`, in the session's language |
-| `input` | `inputSchema`, without members marked `x-fcp-secret` or `x-fcp-static` (14.3) |
+| `input` | `inputSchema`, without secret or static members (14.3) |
 | `outcomes` | `outputSchema`: an object whose `outcome` member tags a `oneOf` over the outcomes (14.2) |
 | Result `{outcome, output, item?}` | `structuredContent` with the same members, plus a text block with its JSON |
 | Success, negative and pending outcomes | A tool result with `isError: false` |
@@ -2274,9 +2342,9 @@ A tool call that ends in `slot_taken` returns:
 
 ## 14.3 Inputs and context the model never sees
 
-A model chooses the inputs a person could reasonably choose. Secrets, static configuration and run context come from the gateway.
+A model chooses the inputs a person could reasonably choose. Secrets, static configuration and run context come from the gateway. Static members are those marked `x-fcp-static` and those an outcome's `per_item_of` or `enabled_by` points to, which a host treats as static whether or not they are marked ([FCP-OUT-011](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/05-outcomes-and-errors.md#56-dynamic-outcomes)): they decide which outcomes exist, so a model must not change them from call to call.
 
-- **[FCP-MCP-007]** _(host · mcp_binding)_ A gateway MUST remove members marked `x-fcp-secret` or `x-fcp-static` from the `inputSchema` and supply their values from its own configuration of the connection.
+- **[FCP-MCP-007]** _(host · mcp_binding)_ A gateway MUST remove from the `inputSchema` every member marked `x-fcp-secret` or `x-fcp-static` and every member referenced by an outcome's `per_item_of` or `enabled_by`, and supply their values from its own configuration of the connection.
 - **[FCP-MCP-008]** _(host · mcp_binding)_ A gateway MUST build `context` itself, with a `run_id` per MCP session, a `step_id` per tool, and a `visit` that counts that tool's calls within the session, and MUST NOT accept context values from the model.
 - **[FCP-MCP-009]** _(host · mcp_binding)_ A gateway MUST derive a new Idempotency-Key for every MCP tool call and reuse it for the gateway's own retries of that call.
 - **[FCP-MCP-010]** _(host · mcp_binding)_ A gateway MUST send conversational context fields only under the rules of [13.1](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/13-profiles.md#131-conversational), as configured for the connection, never because a model asked for them.
@@ -2322,12 +2390,12 @@ Every problem type URI is the base `https://flowconnectprotocol.org/problems/` f
 | `type` | yes | The type URI. |
 | `title` | yes | Short human summary. For operators, not for the people a flow talks to. |
 | `status` | for system types | The HTTP status, repeated. |
-| `retryable` | yes | Whether the same request, with the same Idempotency-Key, may succeed later. |
+| `retryable` | yes | Whether the same request, with the same Idempotency-Key, may succeed later. A retryable problem is never stored against the key, so a retry is processed afresh ([10.2](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/10-reliability.md#102-idempotency)). |
 | `detail` | no | Human explanation of this occurrence. |
 | `instance` | no | URI identifying this occurrence, for support. |
 | `errors` | no | `invalid_input`: list of `{ pointer, detail }` with JSON Pointers into the input. |
 | `supported_versions` | `unsupported_version` | Protocol versions the system supports. |
-| `supported_revisions` | no | `unknown_revision`: current revisions of the action. |
+| `supported_revisions` | `unknown_revision` | Revisions of the action that the system still serves. |
 | `not_undone` | `partial_failure` | List of `{ effect, description, ref? }`: effects that happened and were not undone. |
 | `ext` | no | Extension data. |
 
@@ -2337,13 +2405,13 @@ Problem text is never shown to the people a flow talks with as-is; the flow deci
 
 | Short name | Status | Retryable | When |
 |---|---|---|---|
-| `invalid_input` | 400 | no | `input` does not validate; a non-read action was called without `Idempotency-Key`; an options request names an unknown field; an invalid `test_outcome`; a host sent a resume or event body that fails validation. |
+| `invalid_input` | 400 | no | `input` does not validate; a non-read action was called without `Idempotency-Key`; an options request names an unknown field; an invalid `test_outcome`; a subscription's `filter` or `url` fails its checks. |
 | `unsupported_version` | 400 | no | `FCP-Version` is missing or not supported. Carries `supported_versions`. |
 | `unauthorized` | 401 | no | Credentials or signature missing, invalid or expired. |
 | `forbidden` | 403 | no | Valid credentials that may not use this action, or test-only credentials used live. |
 | `quota_exceeded` | 403 | no | A contractual quota (per day, month or plan) is used up. Waiting a few seconds will not help; compare `rate_limited`. |
 | `unknown_action` | 404 | no | No such action id. |
-| `unknown_revision` | 404 | no | The action exists but not at this revision, for example after its sunset. May carry `supported_revisions`. |
+| `unknown_revision` | 404 | no | The action exists but not at this revision, for example after its sunset. Carries `supported_revisions`. |
 | `in_flight` | 409 | yes | A request with the same Idempotency-Key is still being processed. |
 | `gone` | 410 | no | The operation, subscription or resume token is unknown, expired, cancelled or already used. |
 | `idempotency_mismatch` | 422 | no | The Idempotency-Key was used before with a different request. |
@@ -2351,7 +2419,13 @@ Problem text is never shown to the people a flow talks with as-is; the flow deci
 | `partial_failure` | 500 | no | The call failed after some effects happened and could not be undone. Carries `not_undone`. |
 | `unavailable` | 503 | yes | Temporary failure; retry after `Retry-After` with the same Idempotency-Key. |
 
-The same types are used where a host answers a system (resume and event deliveries): `invalid_input`, `unauthorized` and `gone`.
+A host answers a system's resume, heartbeat or event delivery with three of the same types:
+
+| Short name | Status | When the host sends it |
+|---|---|---|
+| `unauthorized` | 401 | The signature or timestamp of the delivery fails verification ([9.7](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/09-security.md#97-signing-system-to-host-messages)), or the delivery URL belongs to no connection. Checked first. |
+| `gone` | 410 | The resume token, wait or subscription is unknown, expired, cancelled or already used ([6.4](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md#64-push), [6.5](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md#65-heartbeat), [7.4](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/07-triggers.md#74-receiving-events)). |
+| `invalid_input` | 400 | The body the system sent fails validation, or a resume names an outcome outside `resolves_to` ([6.4](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/06-resume.md#64-push), [7.4](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/spec/2026-12-22/07-triggers.md#74-receiving-events)). |
 
 ```json
 {
@@ -2445,6 +2519,7 @@ Each file in [`/examples/messages`](https://raw.githubusercontent.com/Flow-Conne
 | | [`call-pending-realtime.json`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/messages/call-pending-realtime.json), [`status-final-registry.json`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/messages/status-final-registry.json), [`status-cancel.json`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/messages/status-cancel.json), [`resume-late.json`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/messages/resume-late.json) | Pending on a real-time channel, cancellation, and a late resume answered 410. |
 | | [`call-pending-leak.json`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/messages/call-pending-leak.json) | A leak report held until the inspection result. |
 | | [`call-pending-token.json`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/messages/call-pending-token.json), [`resume-token-issued.json`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/messages/resume-token-issued.json) | A prepaid purchase (B.3). |
+| | [`call-test-mode-pending.json`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/messages/call-test-mode-pending.json) | Test mode reaching a final outcome through the pending outcome, within seconds. |
 | Trigger | [`subscribe.json`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/messages/subscribe.json), [`subscription-renew.json`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/messages/subscription-renew.json), [`subscription-delete.json`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/messages/subscription-delete.json) | The subscription lifecycle. |
 | | [`event-woke.json`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/messages/event-woke.json), [`event-bill-paid.json`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/messages/event-bill-paid.json) | Events that wake a waiting run by correlation. |
 | | [`event-started.json`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/messages/event-started.json), [`event-outage-started.json`](https://raw.githubusercontent.com/Flow-Connect-Protocal/flow-connect-protocol/main/examples/messages/event-outage-started.json) | Events that start a run. |

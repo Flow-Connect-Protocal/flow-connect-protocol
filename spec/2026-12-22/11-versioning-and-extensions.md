@@ -31,7 +31,7 @@ Every action and every trigger has an integer `revision`. Saved flow versions an
 | Behaviour | `effects` widened (for example a read-only action now writes); latency class slowed; a context field becomes `required` |
 | Triggers | the payload changes as Output does; `subject` or `correlation` changed; `filter` narrowed |
 
-A deprecated revision carries `deprecated: true` and a `sunset` date (manifest check M13, [3.7](03-discover.md#37-manifest-checks)).
+A deprecated revision carries `deprecated: true` and a `sunset` date (manifest check M13, [3.7](03-discover.md#37-manifest-checks)). The deprecation is announced on the day the manifest first publishes the revision as deprecated with a `sunset` date. The sunset date is at least 12 months after the announcement and never moves earlier, though it may move later. The revision is served through the sunset date and answered with `unknown_revision` after it, so authors always have at least a year to upgrade.
 
 **Compatible changes** keep the revision: new optional input members; new output members; new `optional` outcomes; text and translations; new examples; looser input constraints; new context requests that are not `required`.
 
@@ -43,8 +43,8 @@ A deprecated revision carries `deprecated: true` and a `sunset` date (manifest c
 - **[FCP-VER-005]** _(system · core)_ A system MUST publish a new revision for any breaking change listed in section 11.2, and MUST NOT make such a change to an existing revision.
 - **[FCP-VER-006]** _(system · core)_ Revision numbers MUST increase, and a revision number MUST NOT be reused for a different declaration.
 - **[FCP-VER-007]** _(system · core)_ A system SHOULD name the successor of a deprecated revision in `replaced_by`.
-- **[FCP-VER-008]** _(system · core)_ A system MUST keep serving a deprecated revision until at least 12 months after the day it first announced the sunset date, and until the sunset date itself if that is later.
-- **[FCP-VER-009]** _(system · core)_ After the sunset date a system MUST answer calls to the retired revision with `unknown_revision`, listing current revisions in `supported_revisions`.
+- **[FCP-VER-008]** _(system · core)_ A system MUST set the `sunset` date of a deprecated revision at least 12 months after the day it first published the revision as deprecated, MUST NOT move an announced sunset date earlier, and MUST keep serving the revision through its sunset date.
+- **[FCP-VER-009]** _(system · core)_ After the sunset date a system MUST answer calls to the retired revision with `unknown_revision`, listing in `supported_revisions` the revisions of the action it still serves.
 - **[FCP-VER-010]** _(host · core)_ A host MUST pin every published flow version to the revisions of the actions and triggers it uses, and MUST NOT move a published flow version to a new revision automatically.
 - **[FCP-VER-011]** _(host · core)_ A host MUST warn the owners of flow versions that use a deprecated revision, and SHOULD show the `sunset` date and `replaced_by` target.
 - **[FCP-VER-012]** _(host · core)_ When an author upgrades a step to a new revision, a host MUST show which input members and outcomes changed, and MUST require every new non-optional outcome to be wired before publishing.

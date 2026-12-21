@@ -77,12 +77,15 @@ Retries of the same visit carry the same resume target: the token belongs to the
 
 The final poll body carries exactly the outcome and output of the resume push, so poll and push are interchangeable and the first final result the host accepts wins.
 
+A host checks a final poll answer as it checks a pushed one (6.4). A 410 means the operation will never have a final outcome: before the wait's expiry the host ends the wait on the `error` exit with the problem type `gone`; at the expiry it takes the `timeout` exit as usual (6.7). A poll answered with a retryable problem, or not answered at all, changes nothing: the host polls again later, and the wait still ends at its expiry.
+
 - **[FCP-RES-009]** _(system · async)_ While an operation is pending, `GET {status_url}` MUST answer 202 with `Retry-After` and the pending result.
 - **[FCP-RES-010]** _(system · async)_ Once an operation has a final outcome, `GET {status_url}` MUST answer 200 with the final envelope, whose `outcome` is one of the pending outcome's `resolves_to` and whose `output` validates against that outcome's schema.
 - **[FCP-RES-011]** _(system · async)_ Once an operation has a final outcome, every later poll answer and push for it MUST carry the same outcome and output.
 - **[FCP-RES-012]** _(system · async)_ A system SHOULD keep answering `GET {status_url}` with the final envelope until at least 24 hours after `expires_at`.
 - **[FCP-RES-013]** _(system · async)_ For an operation that is unknown, cancelled, or expired without a final outcome, `GET {status_url}` MUST answer 410 with the problem `gone`.
 - **[FCP-RES-014]** _(host · async)_ A host MUST support polling `status_url` and MUST NOT poll before `poll_after_s`, or the latest `Retry-After`, has elapsed.
+- **[FCP-RES-033]** _(host · async)_ When `GET {status_url}` answers 410 `gone` before the wait has reached its expiry, a host MUST end the wait on the `error` exit with the problem type `gone`.
 
 ## 6.4 Push
 
@@ -110,15 +113,19 @@ webhook-signature: v1,<base64 HMAC-SHA256 of "msg_2QxW9d.1808936400.<body>">
 }
 ```
 
-How the host answers:
+How the host answers, checking in the order of the table and stopping at the first row that applies. The signature comes first, so a sender that cannot sign learns nothing about tokens or waits:
 
-| Situation | Reply |
-|---|---|
-| First valid final result for the wait | 200 |
-| A repeat of the result already accepted (by push or poll) | 200, no change |
-| Missing or invalid signature, or timestamp more than 5 minutes off | 401 `unauthorized`, no change |
-| Token unknown, expired, cancelled, or already used by a different result | 410 `gone` |
-| Outcome not in `resolves_to`, or output invalid | 400 `invalid_input`; the wait ends on the `error` exit |
+| Order | Situation | Reply | Effect on the run |
+|---|---|---|---|
+| 1 | Missing or invalid signature, or timestamp more than 5 minutes off | 401 `unauthorized` | none |
+| 2 | Token unknown, cancelled, expired before any result was accepted, or already used by a different result | 410 `gone` | none |
+| 3 | A repeat of the result already accepted (by push or poll) | 200 | none |
+| 4 | Body fails `resume-request.schema.json#/$defs/final` | 400 `invalid_input` | the wait ends on the `error` exit with `invalid_response` |
+| 5 | Outcome not in the pending outcome's `resolves_to` | 400 `invalid_input` | the wait ends on the `error` exit with `undeclared_outcome` |
+| 6 | Output fails the outcome's output schema | 400 `invalid_input` | the wait ends on the `error` exit with `invalid_response` |
+| 7 | First valid final result for the wait | 200 | the run continues on that outcome's exit |
+
+The reply to the system is always one of the system problem types of [Appendix A](appendix-a-problem-types.md#a2-types-a-system-sends); `invalid_response` and `undeclared_outcome` are host-side types that only the flow sees ([FCP-ERR-008](05-outcomes-and-errors.md#59-responses-a-host-does-not-recognise)).
 
 - **[FCP-RES-015]** _(system · async)_ When a call carried `resume`, a system SHOULD POST the final envelope to `resume.url` as soon as the final outcome exists.
 - **[FCP-RES-016]** _(system · async)_ A resume POST MUST carry `FCP-Version`, `Content-Type: application/json`, a Standard Webhooks signature, and a body that validates against `resume-request.schema.json#/$defs/final`.
@@ -127,6 +134,7 @@ How the host answers:
 - **[FCP-RES-019]** _(system · async)_ On a 410 reply a system SHOULD record that its final result was not used, and compensate where its domain requires.
 - **[FCP-RES-020]** _(host · async)_ A host MUST accept resume POSTs at `resume.url` and answer them as the table of section 6.4 specifies.
 - **[FCP-RES-021]** _(host · async)_ The first final result a host accepts for a wait, by poll or by push, MUST decide the exit; later results MUST NOT change the run.
+- **[FCP-RES-032]** _(host · async)_ A host MUST check every final result it receives for a wait, by poll or by push, in this order: the envelope validates against its schema (`operation-status.schema.json#/$defs/final` for a poll, `resume-request.schema.json#/$defs/final` for a push), the outcome is in the pending outcome's `resolves_to`, and the output validates against that outcome's schema; when a check fails it MUST end the wait on the `error` exit with `undeclared_outcome` for the second check and `invalid_response` for the others, and MUST answer such a push with 400 `invalid_input`.
 
 ## 6.5 Heartbeat
 
@@ -136,10 +144,11 @@ A system that needs longer than planned may ask the host to extend the wait. The
 { "token": "rt_kQ8vN3c0Zx1u7bJm2YtE5w", "operation_id": "op_7Hq2Lm", "extend_until": "2027-05-05T12:00:00Z" }
 ```
 
-The host answers 200 with `{ "expires_at": "2027-05-05T12:00:00Z" }` (`resume-request.schema.json#/$defs/heartbeatAck`).
+The host answers 200 with `{ "expires_at": "2027-05-05T12:00:00Z" }` (`resume-request.schema.json#/$defs/heartbeatAck`). It checks a heartbeat as it checks a resume, signature first: 401 `unauthorized` when the signature or timestamp fails, 410 `gone` when the token is unknown, expired, cancelled or already used for a final result. A 410 tells the system that the host no longer waits: a final result it reaches later is unused, as when a resume is answered 410 ([FCP-RES-019](#64-push)).
 
 - **[FCP-RES-022]** _(system · async)_ A system MAY send heartbeats to `resume.url`, signed like a resume, with a body that validates against `resume-request.schema.json#/$defs/heartbeat`.
 - **[FCP-RES-023]** _(host · async)_ A host MUST answer a valid heartbeat with 200 and the expiry it granted, which MUST NOT exceed the host's maximum wait.
+- **[FCP-RES-034]** _(host · async)_ A host MUST answer a heartbeat whose signature or timestamp fails verification with 401 `unauthorized`, and one whose token is unknown, expired, cancelled or already used for a final result with 410 `gone`, checking the signature first and changing nothing in either case.
 
 ## 6.6 Cancel
 

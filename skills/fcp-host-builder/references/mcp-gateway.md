@@ -9,7 +9,7 @@ Chapter 14 of FCP `2026-12-22`. A gateway holds FCP connections and serves their
 | One connection | One MCP server, or one group of tools in an aggregating server |
 | Action (current revision) | Tool; `name` = action `id`, optionally `{prefix}_` + id in aggregating servers (FCP-MCP-001) |
 | `title`, `description` | Tool `title`, `description`, in the session's language |
-| `input` | `inputSchema` without members marked `x-fcp-secret` or `x-fcp-static` (FCP-MCP-007) |
+| `input` | `inputSchema` without members marked `x-fcp-secret` or `x-fcp-static` and without members referenced by an outcome's `per_item_of` or `enabled_by` (FCP-MCP-007) |
 | `outcomes` | `outputSchema` (below) |
 | Result | `structuredContent` `{ outcome, output, item? }` + a text block with the same JSON, `isError: false` (FCP-MCP-003) |
 | Problem (system or host-side) | `isError: true`, the problem's `type`, `title`, `detail` as text; never turned into an outcome (FCP-MCP-004) |
@@ -58,7 +58,7 @@ Ask the person for confirmation, or require the MCP client to, before running a 
 
 ## What the model never sees
 
-- Secrets and static values come from the gateway's configuration of the connection (FCP-MCP-007). Members referenced by `per_item_of` or `enabled_by` are static for hosts (FCP-OUT-011); configure them in the gateway too, even if the schema does not mark them `x-fcp-static`, so the tool's outcomes stay fixed.
+- Secrets, static values and the members referenced by `per_item_of` or `enabled_by` come from the gateway's configuration of the connection, never from the model (FCP-MCP-007). The last group is static for every host (FCP-OUT-011) even when the schema does not mark it `x-fcp-static`: those values decide which outcomes exist, so they stay fixed for the tool.
 - The gateway builds `context` itself: `run_id` per MCP session, `step_id` per tool, `visit` counting that tool's calls in the session; never context values from the model (FCP-MCP-008).
 - A new Idempotency-Key per tool call, reused for the gateway's own retries of that call (FCP-MCP-009). With the key derivation of §10.2 this follows from `visit` counting calls.
 - Conversational context fields only under §13.1 as configured for the connection, never because a model asked (FCP-MCP-010).
@@ -74,7 +74,7 @@ Ask the person for confirmation, or require the MCP client to, before running a 
 
 ## Test checklist
 
-- Tool list: one tool per current action revision; secrets and static members absent from `inputSchema`; annotations match the table for `["reads"]`, `["writes"]`, `["money"]`, `["notifies_person"]`, an extension effect.
+- Tool list: one tool per current action revision; secrets, static members and `per_item_of`/`enabled_by` members absent from `inputSchema`; annotations match the table for `["reads"]`, `["writes"]`, `["money"]`, `["notifies_person"]`, an extension effect.
 - A negative outcome returns `isError: false`; a 503 problem returns `isError: true`; an undeclared outcome returns `isError: true` with `undeclared_outcome`.
 - Two calls of the same tool in one session send different Idempotency-Keys; a gateway retry of one call reuses its key.
 - A model-supplied `context` or `contact.phone` argument is ignored.
