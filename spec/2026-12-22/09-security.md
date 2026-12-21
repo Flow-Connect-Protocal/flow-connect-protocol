@@ -8,6 +8,7 @@ FCP connects automated runs to systems that move money, book clinics and hold pe
 - Forged or replayed resumes and events that steer runs.
 - Credentials leaking across tenants, into logs, or to a different origin.
 - Flows sending more personal data than an action needs.
+- A host or tenant that can set `contact.phone` claiming someone else's phone number, to impersonate the person who holds it.
 - A system misdescribing its actions (claimed read-only, but writes).
 - Manifest text used for injection into builder interfaces or assistants.
 
@@ -112,3 +113,13 @@ Confirmation is for the effects that carry real weight. `writes` alone does not 
 - **[FCP-SEC-031]** _(host · core)_ A host MUST keep an append-only audit record of every call, resume and event, holding at least the time, tenant, connection, action or trigger and its revision, run and step, Idempotency-Key or event id, outcome or problem type, signature verification result, and trace id.
 - **[FCP-SEC-032]** _(host · core)_ Audit records MUST NOT contain request or response bodies unless an administrator enables it, and then MUST apply `x-fcp-sensitive` masking.
 - **[FCP-SEC-033]** _(system · core)_ A system SHOULD keep an equivalent audit record of the calls it receives and the deliveries it sends.
+
+## 9.11 Phone numbers as identity
+
+Many systems find a person's account by phone number, so `contact.phone` ([13.1](13-profiles.md#131-conversational)) is tempting to use as a login. It is not one. Any host, and any tenant on a host, that can call an action can put any number in `contact.phone`. A system that takes the number as proof of identity lets that host or tenant impersonate whoever holds the number: read their data, or act on their account.
+
+`contact.phone_attestation` says how the host knows that the number is the person's ([Phone number attestation](13-profiles.md#phone-number-attestation)), but it is the host's assertion, authenticated only by the connection's credentials. A system limits the risk in three ways:
+
+- **Trust per connection.** It accepts `channel` or `host` as proof of control only from connections it has chosen to trust for that claim, and treats every other number as unverified (FCP-PROF-041).
+- **Step-up for money.** Before it moves money or does anything that cannot be undone, it proves control directly, for example with a mobile-money PIN prompt sent to the number or a one-time code, and checks for recycled numbers and recent SIM swaps where the operator offers that check (FCP-PROF-042).
+- **Rate limits on account creation.** It limits how many accounts or enrolments one connection, and one number, can create in a period, so that a host or tenant that misuses `contact.phone` cannot enrol numbers at scale.

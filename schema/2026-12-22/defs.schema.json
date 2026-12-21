@@ -125,6 +125,10 @@
       "description": "Generic channel kind (conversational profile). chat covers any messaging app; app covers in-app conversations.",
       "enum": ["sms", "ussd", "voice", "chat", "email", "web", "app", "other"]
     },
+    "phoneAttestation": {
+      "description": "How the host knows contact.phone is the person's (conversational profile). channel: the address of the channel the person is using in this conversation, as the channel provider delivered it; never a voice caller ID the network did not attest, nor a typed number. host: the host verified within this conversation that the person controls the number. none: any other case. It is the host's assertion, authenticated only by the connection's credentials.",
+      "enum": ["channel", "host", "none"]
+    },
     "contextField": {
       "description": "A context field an action may request. Core context fields are always sent and are not requested. Known requestable fields come from the conversational profile; extension fields are reverse-DNS names.",
       "anyOf": [

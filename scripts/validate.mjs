@@ -518,6 +518,9 @@ function checkCallLike(where, ex, m, action, requestBody) {
     if (k === "channel" && requested.has("channel")) continue;
     if (k === "contact") {
       for (const ck of Object.keys(requestBody.context.contact)) {
+        // phone_attestation is part of contact.phone, never requested on its own (FCP-CALL-015, FCP-PROF-040);
+        // the schema requires the two together.
+        if (ck === "phone_attestation" && requestBody.context.contact.phone !== undefined) continue;
         if (!requested.has(`contact.${ck}`) && !(ck === "ref" && [...requested].some((f) => f.startsWith("contact.")))) {
           fail(`${where} request body`, `context.contact.${ck} sent but not requested by the action`);
         }

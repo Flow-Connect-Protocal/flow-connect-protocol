@@ -77,5 +77,5 @@ Ask the person for confirmation, or require the MCP client to, before running a 
 - Tool list: one tool per current action revision; secrets, static members and `per_item_of`/`enabled_by` members absent from `inputSchema`; annotations match the table for `["reads"]`, `["writes"]`, `["money"]`, `["notifies_person"]`, an extension effect.
 - A negative outcome returns `isError: false`; a 503 problem returns `isError: true`; an undeclared outcome returns `isError: true` with `undeclared_outcome`.
 - Two calls of the same tool in one session send different Idempotency-Keys; a gateway retry of one call reuses its key.
-- A model-supplied `context` or `contact.phone` argument is ignored.
+- A model-supplied `context` or `contact.phone` argument is ignored. A `contact.phone` the gateway sends under FCP-MCP-010 carries `contact.phone_attestation` like any host's (FCP-PROF-040).
 - A pending action returns `operation.id` and `expires_at` only; `fcp_get_operation` returns the final result after a resume.

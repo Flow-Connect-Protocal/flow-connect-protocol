@@ -23,6 +23,7 @@ npm run validate        # schemas, manifests, messages, requirement IDs; must pa
 npm run requirements    # regenerate requirements.json and the lists in 12-conformance.md after editing requirement lines
 npm run sign-examples   # re-sign example messages after changing a signed body
 npm run build:llms      # regenerate llms-full.txt after changing the spec text
+npm run build:checklists # regenerate the skills' requirement checklists after npm run requirements
 ```
 
 Node.js 20 or later. `npm run validate` must pass on every change.

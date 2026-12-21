@@ -35,7 +35,7 @@ Each file in [`/examples/messages`](../../examples/messages/) is one exchange: t
 | | [`call-enabled-by.json`](../../examples/messages/call-enabled-by.json) | An outcome that exists only because of an input flag. |
 | | [`call-per-item.json`](../../examples/messages/call-per-item.json) | One exit per configured item, and the `item` member. |
 | | [`call-choices.json`](../../examples/messages/call-choices.json) | The conversational `choices` convention. |
-| | [`call-requested-phone.json`](../../examples/messages/call-requested-phone.json) | A context field requested with a purpose. |
+| | [`call-requested-phone.json`](../../examples/messages/call-requested-phone.json) | A context field requested with a purpose; the phone number arrives with its attestation. |
 | | [`call-test-mode.json`](../../examples/messages/call-test-mode.json) | Test mode with a forced outcome. |
 | | [`call-realtime-ussd.json`](../../examples/messages/call-realtime-ussd.json) | A meter check with a 2-second deadline. |
 | Problems | [`problem-unavailable.json`](../../examples/messages/problem-unavailable.json), [`problem-rate-limited.json`](../../examples/messages/problem-rate-limited.json), [`problem-in-flight.json`](../../examples/messages/problem-in-flight.json) | Retryable problems with `Retry-After`. |

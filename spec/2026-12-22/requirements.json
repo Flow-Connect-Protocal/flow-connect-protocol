@@ -2,7 +2,7 @@
   "protocol_version": "2026-12-22",
   "status": "preview",
   "note": "Generated from the requirement lines in spec/2026-12-22/*.md by npm run requirements. Do not edit by hand.",
-  "count": 302,
+  "count": 305,
   "summary": {
     "by_chapter": {
       "02-data-model": 14,
@@ -16,7 +16,7 @@
       "10-reliability": 28,
       "11-versioning-and-extensions": 20,
       "12-conformance": 9,
-      "13-profiles": 39,
+      "13-profiles": 42,
       "14-mcp-binding": 17
     },
     "by_level": {
@@ -25,15 +25,15 @@
       "triggers": 38,
       "options": 11,
       "realtime": 6,
-      "conversational": 12,
+      "conversational": 15,
       "test_mode": 11,
       "worker_pull": 6,
       "http_signatures": 4,
       "mcp_binding": 17
     },
     "by_keyword": {
-      "MUST": 250,
-      "SHOULD": 41,
+      "MUST": 252,
+      "SHOULD": 42,
       "MAY": 11
     }
   },
@@ -404,7 +404,7 @@
       "level": "core",
       "applies_to": "host",
       "keyword": "MUST",
-      "text": "A host MUST NOT include any context member other than the core members and the fields the action requests that the host's policy permits it to send; `contact.ref` counts as requested whenever the action requests any `contact` field."
+      "text": "A host MUST NOT include any context member other than the core members and the fields the action requests that the host's policy permits it to send; `contact.ref` counts as requested whenever the action requests any `contact` field, and `contact.phone_attestation` whenever `contact.phone` is sent."
     },
     {
       "id": "FCP-CALL-016",
@@ -2061,6 +2061,30 @@
       "applies_to": "host",
       "keyword": "MUST",
       "text": "`channel` MUST be the channel the person is using when the call is made."
+    },
+    {
+      "id": "FCP-PROF-040",
+      "chapter": "13-profiles",
+      "level": "conversational",
+      "applies_to": "host",
+      "keyword": "MUST",
+      "text": "Whenever a host sends `contact.phone`, it MUST send `contact.phone_attestation` with it, MUST send `\"channel\"` or `\"host\"` only when that value's definition in section 13.1 holds and `\"none\"` in every other case, and in particular MUST NOT send `\"channel\"` for a voice caller ID that the network did not attest, nor for a number the person typed or that came from any other source."
+    },
+    {
+      "id": "FCP-PROF-041",
+      "chapter": "13-profiles",
+      "level": "conversational",
+      "applies_to": "system",
+      "keyword": "MUST",
+      "text": "A system MUST NOT treat `contact.phone` as proof that the person controls the number unless `contact.phone_attestation` is `\"channel\"` or `\"host\"` and the system has chosen to trust that connection to make that claim, and MUST treat `\"none\"`, a missing attestation or a value it does not recognise as unverified."
+    },
+    {
+      "id": "FCP-PROF-042",
+      "chapter": "13-profiles",
+      "level": "conversational",
+      "applies_to": "system",
+      "keyword": "SHOULD",
+      "text": "For an action whose effects include `money` or `irreversible`, a system SHOULD NOT rely on `contact.phone_attestation` alone to establish that the person controls the number, SHOULD instead use a step-up that itself proves control, such as a mobile-money PIN prompt sent to the number or a one-time code, and SHOULD guard against recycled numbers and SIM swaps."
     },
     {
       "id": "FCP-PROF-008",

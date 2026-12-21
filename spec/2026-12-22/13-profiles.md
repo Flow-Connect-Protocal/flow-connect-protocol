@@ -14,7 +14,7 @@ An action requests these fields in its `context` list; the host sends them only 
 |---|---|---|
 | `channel` | `sms`, `ussd`, `voice`, `chat`, `email`, `web`, `app` or `other` | The channel the person is using now. |
 | `contact.ref` | opaque string | A pairwise identifier for the person: stable for one person on one connection, different on every other connection. |
-| `contact.phone` | E.164 | The person's phone number. |
+| `contact.phone` | E.164 | The person's phone number, always sent with `contact.phone_attestation` ([Phone number attestation](#phone-number-attestation)). |
 | `contact.name` | string | The name the person gave, when the host has one. |
 
 ```json
@@ -22,7 +22,7 @@ An action requests these fields in its `context` list; the host sends them only 
   "run_id": "run_3Fp8w", "step_id": "pick_student", "visit": 1,
   "locale": "en-NG", "timezone": "Africa/Lagos", "deadline_ms": 4000, "mode": "live",
   "channel": "ussd",
-  "contact": { "ref": "ct_Xn4p0Q2h7RkL", "phone": "+2348031234567" }
+  "contact": { "ref": "ct_Xn4p0Q2h7RkL", "phone": "+2348031234567", "phone_attestation": "channel" }
 }
 ```
 
@@ -37,6 +37,24 @@ An action requests these fields in its `context` list; the host sends them only 
 - **[FCP-PROF-005]** _(host · conversational)_ A host MUST let tenants refuse to send `contact.phone` and `contact.name` to a connection, and MUST show each requested field's `purpose` when a tenant decides.
 - **[FCP-PROF-006]** _(system · conversational)_ A system SHOULD request `contact.ref` rather than `contact.phone` or `contact.name` when it only needs to recognise a returning person.
 - **[FCP-PROF-007]** _(host · conversational)_ `channel` MUST be the channel the person is using when the call is made.
+
+### Phone number attestation
+
+A number in `contact.phone` can mean very different things: the address a message actually came from, a number the host has just checked with a one-time code, or a number the person typed. A system that finds or acts on an account by phone number needs to know which. So `contact.phone` always arrives with `contact.phone_attestation`, which says how the host knows that the number is the person's:
+
+| Value | Meaning |
+|---|---|
+| `channel` | The number is the address of the channel the person is using in this conversation, as the channel provider delivered it: for example the sender of a chat-app message, the originator of an SMS as the operator delivered it, or the MSISDN of a USSD session. It never covers a voice caller ID that the network did not attest, a number the person typed, or a number from any other source. |
+| `host` | The host itself verified, within this conversation, that the person controls the number: for example by sending a one-time code to it and having the person enter the code back. |
+| `none` | Any other case: for example a number the person typed, a number from the host's own records or from a trigger payload, or a number verified in an earlier conversation. |
+
+When both `channel` and `host` hold, either value is true. `contact.phone_attestation` is part of the `contact.phone` field, not a field of its own: an action never requests it, and the host sends it with `contact.phone` and only with it ([FCP-CALL-015](04-call.md#43-context)).
+
+The attestation is the host's own assertion. Nothing in the message proves it; it is authenticated only by the connection's credentials, so it is worth exactly as much as the system's trust in the host behind that connection. Trust is therefore decided per connection: a system may accept `channel` and `host` from a host it has vetted and treat every number from another connection as unverified. Channels also differ in strength. A chat-app sender, an SMS originator delivered by the operator and a USSD MSISDN are supplied by the channel provider, not by the person, and are hard to fake. A voice caller ID is easy to spoof unless the network attests it (for example with a full SHAKEN attestation, [RFC 8588](https://www.rfc-editor.org/rfc/rfc8588)), which is why `channel` excludes unattested caller IDs. And even a true attestation shows only that the person controls the number now: operators recycle numbers to new subscribers, and a SIM swap moves a number to another handset. An action that moves money or cannot be undone needs its own proof of control (FCP-PROF-042, [9.11](09-security.md#911-phone-numbers-as-identity)).
+
+- **[FCP-PROF-040]** _(host · conversational)_ Whenever a host sends `contact.phone`, it MUST send `contact.phone_attestation` with it, MUST send `"channel"` or `"host"` only when that value's definition in section 13.1 holds and `"none"` in every other case, and in particular MUST NOT send `"channel"` for a voice caller ID that the network did not attest, nor for a number the person typed or that came from any other source.
+- **[FCP-PROF-041]** _(system · conversational)_ A system MUST NOT treat `contact.phone` as proof that the person controls the number unless `contact.phone_attestation` is `"channel"` or `"host"` and the system has chosen to trust that connection to make that claim, and MUST treat `"none"`, a missing attestation or a value it does not recognise as unverified.
+- **[FCP-PROF-042]** _(system · conversational)_ For an action whose effects include `money` or `irreversible`, a system SHOULD NOT rely on `contact.phone_attestation` alone to establish that the person controls the number, SHOULD instead use a step-up that itself proves control, such as a mobile-money PIN prompt sent to the number or a one-time code, and SHOULD guard against recycled numbers and SIM swaps.
 
 ### Choices
 

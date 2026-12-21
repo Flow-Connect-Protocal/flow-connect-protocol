@@ -22,7 +22,7 @@ Every normative rule has a stable ID such as FCP-CALL-007; cite IDs when you rel
 - [6. Resume](spec/2026-12-22/06-resume.md): pending operations, polling, signed push, heartbeat, cancel, expiry, how a step waits
 - [7. Triggers](spec/2026-12-22/07-triggers.md): trigger declarations, subscriptions, CloudEvents delivery, receiving events, correlation, poll delivery
 - [8. Options](spec/2026-12-22/08-options.md): dynamic pickers for input fields at design time
-- [9. Security](spec/2026-12-22/09-security.md): transport, egress controls against SSRF, authentication, secrets, origin binding, Standard Webhooks signing, data minimisation, audit
+- [9. Security](spec/2026-12-22/09-security.md): transport, egress controls against SSRF, authentication, secrets, origin binding, Standard Webhooks signing, data minimisation, audit, phone numbers as identity
 - [10. Reliability](spec/2026-12-22/10-reliability.md): idempotency keys, retries and backoff, deadlines, response limits, failure behaviour, overload, observability
 - [11. Versioning and extensions](spec/2026-12-22/11-versioning-and-extensions.md): protocol versions, action revisions, breaking and compatible changes, unknown members, extensions
 - [12. Conformance](spec/2026-12-22/12-conformance.md): levels and profiles, claims, hosts and the levels they lack, authoring support, conformance tests, generated requirement lists

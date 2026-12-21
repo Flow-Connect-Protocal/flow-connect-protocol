@@ -164,12 +164,13 @@ Core IDs at a glance: FCP-DISC-001, 011, 012, 014, 016, 017, 019, 022, 023, 029 
 - [ ] **FCP-OPT-005** The options endpoint MUST NOT have side effects.
 - [ ] **FCP-OPT-006** A system MUST answer `invalid_input` when `field` does not name a member marked `x-fcp-options` in the given revision.
 
-## Level `conversational`: system MUST (3)
+## Level `conversational`: system MUST (4)
 
 
 ### Profiles (chapter 13)
 
 - [ ] **FCP-PROF-001** A system whose actions request any conversational context field MUST list `conversational` in its `capabilities`.
+- [ ] **FCP-PROF-041** A system MUST NOT treat `contact.phone` as proof that the person controls the number unless `contact.phone_attestation` is `"channel"` or `"host"` and the system has chosen to trust that connection to make that claim, and MUST treat `"none"`, a missing attestation or a value it does not recognise as unverified.
 - [ ] **FCP-PROF-008** An output member intended to be offered to a person as a list of options MUST use the shared `choices` definition: an array of objects with a string `id`, a `title` and an optional `description`.
 - [ ] **FCP-PROF-011** The pointers in a trigger's `profiles.conversational.contact` MUST resolve in the payload schema to an E.164 string for `phone` and to strings for `name` and `ref`.
 

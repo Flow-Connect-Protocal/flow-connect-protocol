@@ -102,6 +102,7 @@ For FCP `2026-12-22`. "Validator" means the repository's `scripts/validate.mjs`,
 
 - Each extra context field has a `purpose` that a tenant can understand, and `required` only if the action cannot run without it (FCP-CALL-016).
 - `contact.ref` instead of `contact.phone` or `contact.name` when the system only needs to recognise a returning person (FCP-PROF-006). An action that requests `contact.phone` or `contact.name` always receives `contact.ref` too (FCP-CALL-015, FCP-PROF-004).
+- `contact.phone` always arrives with `contact.phone_attestation` (FCP-PROF-040); it is never requested on its own. An action with `money` or `irreversible` effects that identifies the person by `contact.phone` needs a step-up beyond the attestation, such as a PIN prompt or one-time code sent to the number (FCP-PROF-042). **Person**: ask how it proves control; should-fix if it relies on the number alone.
 - Personal data in inputs, outputs and payloads marked `x-fcp-sensitive` (`redact`, or `last4` for phones, cards, tokens) (FCP-SEC-026). Names, phones, national IDs, addresses, dates of birth, health data, tokens. Should-fix.
 - `privacy_url` and `terms_url` present for systems handling personal data (nit, no rule).
 

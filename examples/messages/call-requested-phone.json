@@ -1,6 +1,6 @@
 {
   "title": "Call: conversational profile, requested phone number",
-  "description": "list_students declares that it needs contact.phone and why. The workspace allowed it, so the host sends the guardian's phone with the opaque contact ref. Nothing else about the conversation is sent.",
+  "description": "list_students declares that it needs contact.phone and why. The workspace allowed it, so the host sends the guardian's phone with the opaque contact ref, attested as channel because it is the address the guardian is writing from, as the channel provider delivered it. Nothing else about the conversation is sent.",
   "kind": "call",
   "manifest": "school-fees-nigeria",
   "action": "list_students",
@@ -29,7 +29,8 @@
         "mode": "live",
         "contact": {
           "ref": "ct_4ZbR0q8yLwX2",
-          "phone": "+2348000000123"
+          "phone": "+2348000000123",
+          "phone_attestation": "channel"
         }
       }
     },

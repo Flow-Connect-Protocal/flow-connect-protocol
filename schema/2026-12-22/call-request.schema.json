@@ -42,13 +42,18 @@
         "mode": { "$ref": "defs.schema.json#/$defs/mode" },
         "channel": { "$ref": "defs.schema.json#/$defs/channel" },
         "contact": {
-          "description": "conversational profile: the person in the conversation. ref is opaque and pairwise per connection; phone and name only when requested and permitted.",
+          "description": "conversational profile: the person in the conversation. ref is opaque and pairwise per connection; phone and name only when requested and permitted; phone always with phone_attestation, which comes only with phone.",
           "type": "object",
           "required": ["ref"],
           "properties": {
             "ref": { "$ref": "#/$defs/opaqueId" },
             "phone": { "$ref": "defs.schema.json#/$defs/e164" },
+            "phone_attestation": { "$ref": "defs.schema.json#/$defs/phoneAttestation" },
             "name": { "type": "string", "minLength": 1, "maxLength": 200 }
+          },
+          "dependentRequired": {
+            "phone": ["phone_attestation"],
+            "phone_attestation": ["phone"]
           }
         },
         "test_outcome": {

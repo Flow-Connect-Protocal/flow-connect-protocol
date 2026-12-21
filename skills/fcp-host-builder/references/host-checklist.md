@@ -46,7 +46,7 @@ Core IDs at a glance: FCP-DISC-001, 002, 003, 004, 005, 007, 008, 009, 013, 020,
 - [ ] **FCP-CALL-012** `visit` MUST be 1 on a run's first entry into a step and MUST increase by one on every later entry into the same step in the same run.
 - [ ] **FCP-CALL-013** `run_id` and `step_id` MUST be opaque identifiers that contain no personal data and no secrets.
 - [ ] **FCP-CALL-014** `deadline_ms` MUST be the time left, when the request is sent, before the host stops waiting for this call.
-- [ ] **FCP-CALL-015** A host MUST NOT include any context member other than the core members and the fields the action requests that the host's policy permits it to send; `contact.ref` counts as requested whenever the action requests any `contact` field.
+- [ ] **FCP-CALL-015** A host MUST NOT include any context member other than the core members and the fields the action requests that the host's policy permits it to send; `contact.ref` counts as requested whenever the action requests any `contact` field, and `contact.phone_attestation` whenever `contact.phone` is sent.
 - [ ] **FCP-CALL-018** A host MUST NOT offer an action for use in a flow when it cannot send a context field that the action marks `required`.
 
 ### Outcomes and errors (chapter 5)
@@ -174,7 +174,7 @@ Core IDs at a glance: FCP-DISC-001, 002, 003, 004, 005, 007, 008, 009, 013, 020,
 - [ ] **FCP-OPT-009** A host MUST fetch options again when a value named in `depends_on` changes, and SHOULD clear a selection that is no longer offered.
 - [ ] **FCP-OPT-011** A host MUST NOT reject a templated runtime value only because the options did not list it, unless the field is `x-fcp-static`.
 
-## Level `conversational`: host MUST (7)
+## Level `conversational`: host MUST (8)
 
 
 ### Profiles (chapter 13)
@@ -184,6 +184,7 @@ Core IDs at a glance: FCP-DISC-001, 002, 003, 004, 005, 007, 008, 009, 013, 020,
 - [ ] **FCP-PROF-004** Whenever a host sends `contact`, it MUST include `contact.ref`, and it MUST include `contact.phone` or `contact.name` only when the action requested that field.
 - [ ] **FCP-PROF-005** A host MUST let tenants refuse to send `contact.phone` and `contact.name` to a connection, and MUST show each requested field's `purpose` when a tenant decides.
 - [ ] **FCP-PROF-007** `channel` MUST be the channel the person is using when the call is made.
+- [ ] **FCP-PROF-040** Whenever a host sends `contact.phone`, it MUST send `contact.phone_attestation` with it, MUST send `"channel"` or `"host"` only when that value's definition in section 13.1 holds and `"none"` in every other case, and in particular MUST NOT send `"channel"` for a voice caller ID that the network did not attest, nor for a number the person typed or that came from any other source.
 - [ ] **FCP-PROF-010** A host MUST be able to present a `choices` array on every channel it supports, and MUST make the `id` of the option the person picks available to the flow.
 - [ ] **FCP-PROF-012** Before a run started by an event contacts the person named by those pointers, a host MUST apply the tenant's consent, opt-out and messaging rules for that person and channel.
 

@@ -27,7 +27,7 @@ Request fields that legitimately differ per host (ids, keys, `traceparent`, `dea
 | `call-enabled-by.json` | `known_outage` exit exists only with the flag on; the flag is a static field (FCP-OUT-011) |
 | `call-per-item.json` | One exit per configured store; `item` routes to the right exit (FCP-OUT-006) |
 | `call-choices.json` | `channel` sent because requested; `choices` rendered and the picked `id` exposed (FCP-PROF-010) |
-| `call-requested-phone.json` | `contact.phone` sent only because requested and permitted; `contact.ref` included too, which is not extra context (FCP-PROF-002, FCP-PROF-004, FCP-CALL-015) |
+| `call-requested-phone.json` | `contact.phone` sent only because requested and permitted; `contact.ref` included too, which is not extra context (FCP-PROF-002, FCP-PROF-004, FCP-CALL-015); `contact.phone_attestation` always sent with the phone: `channel` for a chat, SMS or USSD address the provider delivered, `none` for a typed number or an unattested voice caller ID (FCP-PROF-040) |
 | `call-control-number.json` | Output value stored for a later event wait (correlation value) |
 | `call-realtime-ussd.json` | `deadline_ms` ≤ 5000; whole step including retries within it (FCP-PROF-016) |
 | `call-test-mode.json` | `mode: "test"` and `test_outcome` only from a test run (FCP-PROF-023) |
