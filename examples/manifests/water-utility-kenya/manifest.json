@@ -1,0 +1,259 @@
+{
+  "fcp": "2026-12-22",
+  "system": {
+    "id": "example.citywater",
+    "name": { "en": "CityWater Customer Services", "sw": "Huduma kwa Wateja wa CityWater" },
+    "description": {
+      "en": "Bills, fault reports and supply notices for a municipal water and sewerage utility.",
+      "sw": "Bili, ripoti za hitilafu na taarifa za huduma ya maji kwa kampuni ya maji na majitaka ya manispaa."
+    },
+    "docs_url": "https://citywater.example/developers"
+  },
+  "base_url": "https://api.citywater.example/fcp",
+  "languages": ["en", "sw"],
+  "capabilities": ["core", "triggers", "conversational", "realtime"],
+  "auth": [
+    {
+      "type": "api_key",
+      "in": "header",
+      "name": "X-Api-Key",
+      "title": { "en": "Partner API key", "sw": "Ufunguo wa API wa mshirika" },
+      "setup_url": "https://citywater.example/developers/keys"
+    }
+  ],
+  "connection_test": "whoami",
+  "actions": [
+    {
+      "id": "whoami",
+      "revision": 1,
+      "title": { "en": "Check connection", "sw": "Angalia muunganisho" },
+      "effects": ["reads"],
+      "latency": "instant",
+      "input": { "type": "object", "properties": {}, "additionalProperties": false },
+      "outcomes": [
+        {
+          "name": "connected",
+          "class": "success",
+          "title": { "en": "Connected", "sw": "Imeunganishwa" },
+          "output": {
+            "type": "object",
+            "required": ["partner_name"],
+            "properties": { "partner_name": { "type": "string" } }
+          }
+        }
+      ],
+      "examples": [
+        { "input": {}, "outcome": "connected", "output": { "partner_name": "Lakeview Self-Service Line" } }
+      ]
+    },
+    {
+      "id": "get_bill",
+      "revision": 2,
+      "title": { "en": "Look up a water bill", "sw": "Angalia bili ya maji" },
+      "effects": ["reads"],
+      "latency": "instant",
+      "input": {
+        "type": "object",
+        "required": ["account_number"],
+        "properties": {
+          "account_number": {
+            "type": "string",
+            "title": "Account number",
+            "pattern": "^[0-9]{4}-[0-9]{5}$",
+            "x-fcp-short-title": { "en": "Account no.", "sw": "Nambari ya akaunti" }
+          }
+        },
+        "additionalProperties": false
+      },
+      "outcomes": [
+        {
+          "name": "found",
+          "class": "success",
+          "title": { "en": "Bill found", "sw": "Bili imepatikana" },
+          "output": {
+            "type": "object",
+            "required": ["amount_due", "due_date", "status"],
+            "properties": {
+              "amount_due": { "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/money" },
+              "due_date": { "type": "string", "format": "date" },
+              "status": { "enum": ["current", "overdue", "in_credit"] }
+            }
+          }
+        },
+        {
+          "name": "account_not_found",
+          "class": "negative",
+          "title": { "en": "Account not found", "sw": "Akaunti haipatikani" },
+          "output": { "type": "object", "properties": {} }
+        }
+      ],
+      "examples": [
+        {
+          "input": { "account_number": "0451-22871" },
+          "outcome": "found",
+          "output": { "amount_due": { "amount_minor": 125050, "currency": "KES" }, "due_date": "2027-04-02", "status": "overdue" }
+        },
+        {
+          "input": { "account_number": "0000-00000" },
+          "outcome": "account_not_found",
+          "output": {}
+        }
+      ]
+    },
+    {
+      "id": "report_fault",
+      "revision": 1,
+      "title": { "en": "Report a supply fault", "sw": "Ripoti hitilafu ya maji" },
+      "description": {
+        "en": "Logs a fault for the crew. When check_known_outages is true, a fault inside a zone with a known outage returns known_outage instead of creating a new ticket.",
+        "sw": "Husajili hitilafu kwa timu ya mafundi. check_known_outages ikiwa kweli, hitilafu katika eneo lenye ukatizaji unaojulikana hurudisha known_outage badala ya tiketi mpya."
+      },
+      "effects": ["writes", "notifies_person"],
+      "latency": "interactive",
+      "input": {
+        "type": "object",
+        "required": ["account_number", "fault_type"],
+        "properties": {
+          "account_number": { "type": "string", "title": "Account number", "pattern": "^[0-9]{4}-[0-9]{5}$" },
+          "fault_type": {
+            "type": "string",
+            "title": "Fault",
+            "oneOf": [
+              { "const": "no_water", "title": "No water", "x-fcp-short-title": { "en": "No water", "sw": "Hakuna maji" } },
+              { "const": "leak", "title": "Leak", "x-fcp-short-title": { "en": "Leak", "sw": "Uvujaji" } },
+              { "const": "burst_pipe", "title": "Burst pipe", "x-fcp-short-title": { "en": "Burst pipe", "sw": "Bomba kupasuka" } },
+              { "const": "low_pressure", "title": "Low pressure", "x-fcp-short-title": { "en": "Low pressure", "sw": "Maji kidogo" } },
+              { "const": "water_quality", "title": "Water quality", "x-fcp-short-title": { "en": "Water quality", "sw": "Ubora wa maji" } }
+            ]
+          },
+          "reporter_phone": { "type": "string", "format": "e164", "title": "Reporter phone", "x-fcp-sensitive": "last4" },
+          "check_known_outages": {
+            "type": "boolean",
+            "title": "Check known outages first",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "outcomes": [
+        {
+          "name": "logged",
+          "class": "success",
+          "title": { "en": "Fault logged", "sw": "Hitilafu imesajiliwa" },
+          "output": {
+            "type": "object",
+            "required": ["ticket_ref", "respond_by"],
+            "properties": {
+              "ticket_ref": { "type": "string" },
+              "respond_by": { "type": "string", "format": "date-time" }
+            }
+          }
+        },
+        {
+          "name": "duplicate_report",
+          "class": "negative",
+          "title": { "en": "Already reported", "sw": "Tayari imeripotiwa" },
+          "output": {
+            "type": "object",
+            "required": ["ticket_ref"],
+            "properties": { "ticket_ref": { "type": "string" } }
+          }
+        },
+        {
+          "name": "known_outage",
+          "class": "negative",
+          "enabled_by": "/check_known_outages",
+          "title": { "en": "Known outage in this area", "sw": "Ukatizaji unaojulikana eneo hili" },
+          "output": {
+            "type": "object",
+            "required": ["interruption_id", "restore_expected_at"],
+            "properties": {
+              "interruption_id": { "type": "string" },
+              "restore_expected_at": { "type": "string", "format": "date-time" }
+            }
+          }
+        },
+        {
+          "name": "account_not_found",
+          "class": "negative",
+          "title": { "en": "Account not found", "sw": "Akaunti haipatikani" },
+          "output": { "type": "object", "properties": {} }
+        }
+      ],
+      "examples": [
+        {
+          "input": { "account_number": "0451-22871", "fault_type": "leak", "reporter_phone": "+254700000123", "check_known_outages": true },
+          "outcome": "logged",
+          "output": { "ticket_ref": "FLT-77120", "respond_by": "2027-04-01T18:00:00+03:00" }
+        },
+        {
+          "input": { "account_number": "0451-22871", "fault_type": "burst_pipe" },
+          "outcome": "duplicate_report",
+          "output": { "ticket_ref": "FLT-77098" }
+        },
+        {
+          "input": { "account_number": "0451-30411", "fault_type": "no_water", "check_known_outages": true },
+          "outcome": "known_outage",
+          "output": { "interruption_id": "INT-2027-0412", "restore_expected_at": "2027-04-01T20:00:00+03:00" }
+        },
+        {
+          "input": { "account_number": "0000-00000", "fault_type": "leak", "check_known_outages": false },
+          "outcome": "account_not_found",
+          "output": {}
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "type": "example.citywater.fault.resolved",
+      "revision": 1,
+      "title": { "en": "Fault resolved", "sw": "Hitilafu imetatuliwa" },
+      "payload": {
+        "type": "object",
+        "required": ["ticket_ref", "account_number", "resolved_at", "resolution"],
+        "properties": {
+          "ticket_ref": { "type": "string" },
+          "account_number": { "type": "string" },
+          "resolved_at": { "type": "string", "format": "date-time" },
+          "resolution": { "enum": ["repaired", "no_fault_found", "customer_side"] }
+        }
+      },
+      "subject": "/ticket_ref",
+      "correlation": ["/ticket_ref"],
+      "delivery": ["webhook"],
+      "examples": [
+        { "ticket_ref": "FLT-77120", "account_number": "0451-22871", "resolved_at": "2027-04-01T16:42:00+03:00", "resolution": "repaired" }
+      ]
+    },
+    {
+      "type": "example.citywater.supply.interruption_scheduled",
+      "revision": 1,
+      "title": { "en": "Planned supply interruption", "sw": "Ukatizaji wa maji uliopangwa" },
+      "payload": {
+        "type": "object",
+        "required": ["interruption_id", "zone_id", "starts_at", "ends_at"],
+        "properties": {
+          "interruption_id": { "type": "string" },
+          "zone_id": { "type": "string" },
+          "starts_at": { "type": "string", "format": "date-time" },
+          "ends_at": { "type": "string", "format": "date-time" },
+          "reason": { "enum": ["maintenance", "pipe_replacement", "rationing"] }
+        }
+      },
+      "filter": {
+        "type": "object",
+        "properties": {
+          "zone_ids": { "type": "array", "title": "Zones", "items": { "type": "string" }, "uniqueItems": true }
+        },
+        "additionalProperties": false
+      },
+      "subject": "/interruption_id",
+      "correlation": ["/zone_id"],
+      "delivery": ["webhook"],
+      "examples": [
+        { "interruption_id": "INT-2027-0415", "zone_id": "z-westlands-3", "starts_at": "2027-04-15T08:00:00+03:00", "ends_at": "2027-04-15T17:00:00+03:00", "reason": "pipe_replacement" }
+      ]
+    }
+  ]
+}

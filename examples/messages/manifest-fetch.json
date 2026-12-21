@@ -1,0 +1,28 @@
+{
+  "title": "Discover: fetch a manifest",
+  "description": "A host fetches the manifest from the URL the user pasted when creating a connection. The response carries an ETag and Cache-Control so the host can revalidate cheaply.",
+  "kind": "manifest_fetch",
+  "manifest": "clinic-uk",
+  "request": {
+    "from": "host",
+    "method": "GET",
+    "url": "https://api.lakeside-clinic.example/.well-known/fcp",
+    "headers": {
+      "Accept": "application/json",
+      "FCP-Version": "2026-12-22",
+      "Accept-Language": "cy, en;q=0.8"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Content-Language": "cy",
+      "ETag": "\"m-7c1e9a40\"",
+      "Cache-Control": "private, max-age=3600",
+      "Vary": "Authorization, Accept-Language",
+      "FCP-Version": "2026-12-22"
+    },
+    "body_file": "../manifests/clinic-uk/manifest.json"
+  }
+}

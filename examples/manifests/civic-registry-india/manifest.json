@@ -1,0 +1,261 @@
+{
+  "fcp": "2026-12-22",
+  "system": {
+    "id": "example.civic-registry",
+    "name": { "en": "Civic Resident Registry (sandbox)", "hi": "नागरिक निवासी रजिस्ट्री (सैंडबॉक्स)" },
+    "description": {
+      "en": "Consent-based identity verification against a public resident registry. The resident approves each request on their own phone.",
+      "hi": "सार्वजनिक निवासी रजिस्ट्री से सहमति-आधारित पहचान सत्यापन। निवासी हर अनुरोध को अपने फ़ोन पर स्वीकृत करता है।"
+    },
+    "docs_url": "https://civic-registry.example/developers",
+    "privacy_url": "https://civic-registry.example/privacy"
+  },
+  "base_url": "https://api.civic-registry.example/fcp",
+  "languages": ["en", "hi"],
+  "capabilities": ["core", "async", "realtime", "http_signatures"],
+  "auth": [
+    {
+      "type": "oauth2_client_credentials",
+      "token_url": "https://auth.civic-registry.example/oauth/token",
+      "scopes": ["consent.request", "identity.verify"],
+      "setup_url": "https://civic-registry.example/developers/onboarding"
+    }
+  ],
+  "http_signatures": {
+    "algorithms": ["ed25519"],
+    "required": true,
+    "key_registration_url": "https://civic-registry.example/developers/keys"
+  },
+  "connection_test": "whoami",
+  "actions": [
+    {
+      "id": "whoami",
+      "revision": 1,
+      "title": { "en": "Check connection", "hi": "कनेक्शन जाँचें" },
+      "effects": ["reads"],
+      "latency": "instant",
+      "input": { "type": "object", "properties": {}, "additionalProperties": false },
+      "outcomes": [
+        {
+          "name": "connected",
+          "class": "success",
+          "title": { "en": "Connected", "hi": "जुड़ा हुआ" },
+          "output": {
+            "type": "object",
+            "required": ["agency_name", "licence_valid_until"],
+            "properties": {
+              "agency_name": { "type": "string" },
+              "licence_valid_until": { "type": "string", "format": "date" }
+            }
+          }
+        }
+      ],
+      "examples": [
+        { "input": {}, "outcome": "connected", "output": { "agency_name": "Example Microfinance (verification agency)", "licence_valid_until": "2028-03-31" } }
+      ]
+    },
+    {
+      "id": "request_consent",
+      "revision": 1,
+      "title": { "en": "Ask the resident for consent", "hi": "निवासी से सहमति माँगें" },
+      "description": {
+        "en": "Sends a consent prompt to the resident's registered phone. The resident has 15 minutes to approve or deny.",
+        "hi": "निवासी के पंजीकृत फ़ोन पर सहमति अनुरोध भेजता है। निवासी के पास स्वीकृत या अस्वीकार करने के लिए 15 मिनट हैं।"
+      },
+      "effects": ["writes", "notifies_person"],
+      "latency": "deferred",
+      "input": {
+        "type": "object",
+        "required": ["resident_number", "purpose_code"],
+        "properties": {
+          "resident_number": { "type": "string", "title": "Resident number", "pattern": "^[0-9]{12}$", "x-fcp-sensitive": "last4" },
+          "purpose_code": {
+            "type": "string",
+            "title": "Purpose",
+            "x-fcp-static": true,
+            "oneOf": [
+              { "const": "account_opening", "title": "Opening an account" },
+              { "const": "sim_registration", "title": "SIM registration" },
+              { "const": "benefit_enrolment", "title": "Benefit enrolment" }
+            ]
+          },
+          "requester_reference": { "type": "string", "title": "Your reference", "maxLength": 64 }
+        },
+        "additionalProperties": false
+      },
+      "outcomes": [
+        {
+          "name": "consent_pending",
+          "class": "pending",
+          "title": { "en": "Waiting for the resident", "hi": "सहमति लंबित" },
+          "resolves_to": ["consent_granted", "consent_denied", "consent_expired"],
+          "output": {
+            "type": "object",
+            "required": ["consent_request_id", "respond_by"],
+            "properties": {
+              "consent_request_id": { "type": "string" },
+              "respond_by": { "type": "string", "format": "date-time" }
+            }
+          }
+        },
+        {
+          "name": "consent_granted",
+          "class": "success",
+          "title": { "en": "Consent granted", "hi": "सहमति दी गई" },
+          "output": {
+            "type": "object",
+            "required": ["consent_id", "valid_until"],
+            "properties": {
+              "consent_id": { "type": "string" },
+              "valid_until": { "type": "string", "format": "date-time" }
+            }
+          }
+        },
+        {
+          "name": "consent_denied",
+          "class": "negative",
+          "title": { "en": "Consent denied", "hi": "सहमति अस्वीकृत" },
+          "output": { "type": "object", "properties": {} }
+        },
+        {
+          "name": "consent_expired",
+          "class": "negative",
+          "title": { "en": "Resident did not answer", "hi": "सहमति की समय-सीमा समाप्त" },
+          "output": { "type": "object", "properties": {} }
+        },
+        {
+          "name": "resident_not_found",
+          "class": "negative",
+          "title": { "en": "Resident not found", "hi": "निवासी नहीं मिला" },
+          "output": { "type": "object", "properties": {} }
+        }
+      ],
+      "examples": [
+        {
+          "input": { "resident_number": "100020003004", "purpose_code": "account_opening", "requester_reference": "APP-7781" },
+          "outcome": "consent_pending",
+          "output": { "consent_request_id": "CR-5f21a9", "respond_by": "2027-04-08T10:45:00+05:30" }
+        },
+        {
+          "input": { "resident_number": "100020003004", "purpose_code": "account_opening", "requester_reference": "APP-7781" },
+          "outcome": "consent_granted",
+          "output": { "consent_id": "CN-88c013", "valid_until": "2027-04-08T11:30:00+05:30" }
+        },
+        {
+          "input": { "resident_number": "100020003012", "purpose_code": "account_opening" },
+          "outcome": "consent_denied",
+          "output": {}
+        },
+        {
+          "input": { "resident_number": "100020003020", "purpose_code": "sim_registration" },
+          "outcome": "consent_expired",
+          "output": {}
+        },
+        {
+          "input": { "resident_number": "000000000000", "purpose_code": "sim_registration" },
+          "outcome": "resident_not_found",
+          "output": {}
+        }
+      ]
+    },
+    {
+      "id": "verify_identity",
+      "revision": 3,
+      "title": { "en": "Verify identity details", "hi": "पहचान विवरण सत्यापित करें" },
+      "description": {
+        "en": "Checks the details a person gave against the registry record, under a consent granted by request_consent. Returns match results only, never the record itself.",
+        "hi": "request_consent से मिली सहमति के तहत दिए गए विवरणों को रजिस्ट्री रिकॉर्ड से मिलाता है। केवल मिलान परिणाम लौटाता है, रिकॉर्ड नहीं।"
+      },
+      "effects": ["reads", "shares_data"],
+      "latency": "instant",
+      "input": {
+        "type": "object",
+        "required": ["consent_id", "full_name", "date_of_birth"],
+        "properties": {
+          "consent_id": { "type": "string", "title": "Consent" },
+          "full_name": { "type": "string", "title": "Full name", "maxLength": 200, "x-fcp-sensitive": "redact" },
+          "date_of_birth": { "type": "string", "format": "date", "title": "Date of birth", "x-fcp-sensitive": "redact" }
+        },
+        "additionalProperties": false
+      },
+      "outcomes": [
+        {
+          "name": "match",
+          "class": "success",
+          "title": { "en": "Details match", "hi": "विवरण मेल खाते हैं" },
+          "output": {
+            "type": "object",
+            "required": ["verification_id", "verified_at"],
+            "properties": {
+              "verification_id": { "type": "string" },
+              "verified_at": { "type": "string", "format": "date-time" }
+            }
+          }
+        },
+        {
+          "name": "partial_match",
+          "class": "negative",
+          "title": { "en": "Some details differ", "hi": "आंशिक मिलान" },
+          "output": {
+            "type": "object",
+            "required": ["verification_id", "mismatched_fields"],
+            "properties": {
+              "verification_id": { "type": "string" },
+              "mismatched_fields": { "type": "array", "minItems": 1, "items": { "enum": ["full_name", "date_of_birth"] } }
+            }
+          }
+        },
+        {
+          "name": "no_match",
+          "class": "negative",
+          "title": { "en": "Details do not match", "hi": "विवरण मेल नहीं खाते" },
+          "output": {
+            "type": "object",
+            "required": ["verification_id"],
+            "properties": { "verification_id": { "type": "string" } }
+          }
+        },
+        {
+          "name": "consent_invalid",
+          "class": "negative",
+          "title": { "en": "Consent missing or expired", "hi": "सहमति अमान्य या समाप्त" },
+          "output": { "type": "object", "properties": {} }
+        },
+        {
+          "name": "record_locked",
+          "class": "negative",
+          "optional": true,
+          "title": { "en": "Record locked by the resident", "hi": "रिकॉर्ड लॉक है" },
+          "output": { "type": "object", "properties": {} }
+        }
+      ],
+      "examples": [
+        {
+          "input": { "consent_id": "CN-88c013", "full_name": "Asha Verma", "date_of_birth": "1991-02-17" },
+          "outcome": "match",
+          "output": { "verification_id": "VF-0019a2", "verified_at": "2027-04-08T10:41:12+05:30" }
+        },
+        {
+          "input": { "consent_id": "CN-88c013", "full_name": "Asha Varma", "date_of_birth": "1991-02-17" },
+          "outcome": "partial_match",
+          "output": { "verification_id": "VF-0019a3", "mismatched_fields": ["full_name"] }
+        },
+        {
+          "input": { "consent_id": "CN-88c013", "full_name": "Ravi Kumar", "date_of_birth": "1985-11-02" },
+          "outcome": "no_match",
+          "output": { "verification_id": "VF-0019a4" }
+        },
+        {
+          "input": { "consent_id": "CN-000000", "full_name": "Asha Verma", "date_of_birth": "1991-02-17" },
+          "outcome": "consent_invalid",
+          "output": {}
+        },
+        {
+          "input": { "consent_id": "CN-77d410", "full_name": "Meera Iyer", "date_of_birth": "1979-06-30" },
+          "outcome": "record_locked",
+          "output": {}
+        }
+      ]
+    }
+  ]
+}

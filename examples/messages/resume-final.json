@@ -1,0 +1,43 @@
+{
+  "title": "Resume by push: final outcome",
+  "description": "The system POSTs the final envelope to the host's resume URL, signed with the connection's signing secret under Standard Webhooks. The host checks the signature, the token and the outcome, resumes the run on the approved exit and answers 200.",
+  "kind": "resume",
+  "manifest": "coop-lender-brazil",
+  "action": "submit_loan_application",
+  "pending_outcome": "under_review",
+  "request": {
+    "from": "system",
+    "method": "POST",
+    "url": "https://hooks.flowbuilder.example/fcp/resume/conn_hz01",
+    "headers": {
+      "Content-Type": "application/json",
+      "FCP-Version": "2026-12-22",
+      "webhook-id": "msg_2QxW9d",
+      "webhook-timestamp": "1809022800",
+      "webhook-signature": "v1,nMAWYyhMVoWSq64+MK4pJrw3V7ncoa5AVIUm+VfrcD0=",
+      "traceparent": "00-9ccb041cb9ab70ea761feaf0f15af950-3f94025ffef6353a-01"
+    },
+    "body": {
+      "token": "rt_kQ8vN3c0Zx1u7bJm2YtE5w",
+      "operation_id": "op_7Hq2Lm",
+      "outcome": "approved",
+      "output": {
+        "contract_id": "CT-55901",
+        "amount": {
+          "amount_minor": 500000,
+          "currency": "BRL"
+        },
+        "monthly_installment": {
+          "amount_minor": 45210,
+          "currency": "BRL"
+        },
+        "first_due": "2027-06-01"
+      }
+    },
+    "schema": "resume-request.schema.json#/$defs/final"
+  },
+  "response": {
+    "status": 200,
+    "headers": {}
+  }
+}

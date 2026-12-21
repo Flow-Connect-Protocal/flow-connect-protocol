@@ -1,0 +1,49 @@
+{
+  "title": "Trigger: event wakes a waiting run",
+  "description": "A CloudEvent, signed under Standard Webhooks with webhook-id equal to the event id. A conversation was waiting on this tracking number (a declared correlation key), so the host wakes it and says so.",
+  "kind": "event",
+  "manifest": "parcel-carrier-mexico",
+  "trigger": "example.parcelco.shipment.status_changed",
+  "request": {
+    "from": "system",
+    "method": "POST",
+    "url": "https://hooks.flowbuilder.example/fcp/events/conn_pc81/s_01",
+    "headers": {
+      "Content-Type": "application/cloudevents+json",
+      "FCP-Version": "2026-12-22",
+      "webhook-id": "evt_01JH3K7",
+      "webhook-timestamp": "1807455732",
+      "webhook-signature": "v1,5Fape8JxE+Vf5RxI8qac/CSCnPwx/uO69p6u2yqfonA="
+    },
+    "body": {
+      "specversion": "1.0",
+      "id": "evt_01JH3K7",
+      "source": "https://api.parcelco.example/fcp",
+      "type": "example.parcelco.shipment.status_changed",
+      "subject": "MX-88412-PL",
+      "time": "2027-04-11T15:02:11Z",
+      "datacontenttype": "application/json",
+      "fcpsubscription": "sub_4Nf0",
+      "fcprevision": 2,
+      "data": {
+        "tracking_number": "MX-88412-PL",
+        "order_ref": "SO-55120",
+        "status": "failed_attempt",
+        "next_attempt_on": "2027-04-12",
+        "recipient_phone": "+525512345678"
+      }
+    },
+    "schema": "event.schema.json#/$defs/webhook"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "result": "woke",
+      "run_id": "run_9x2Lp"
+    },
+    "schema": "event-ack.schema.json"
+  }
+}

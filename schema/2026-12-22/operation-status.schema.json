@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowconnectprotocol.org/schema/2026-12-22/operation-status.schema.json",
+  "title": "FCP operation status",
+  "description": "Body of GET {status_url}. While work continues: HTTP 202 with Retry-After and the pending envelope ($defs/pending). When done: HTTP 200 with the final envelope ($defs/final), identical in outcome and output to the resume callback.",
+  "oneOf": [
+    { "$ref": "#/$defs/pending" },
+    { "$ref": "#/$defs/final" }
+  ],
+  "$defs": {
+    "pending": { "$ref": "result.schema.json#/$defs/pending" },
+    "final": {
+      "type": "object",
+      "required": ["operation_id", "outcome", "output"],
+      "properties": {
+        "operation_id": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "outcome": { "$ref": "defs.schema.json#/$defs/identifier" },
+        "output": { "type": "object" },
+        "item": { "type": "string" },
+        "ext": { "$ref": "defs.schema.json#/$defs/extensionData" }
+      },
+      "not": { "required": ["operation"] }
+    }
+  }
+}

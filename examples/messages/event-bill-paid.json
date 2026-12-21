@@ -1,0 +1,51 @@
+{
+  "title": "Trigger: payment wakes the run that issued the control number",
+  "description": "The customer paid by mobile money. The run that issued control number 991400287153 was waiting on it (correlation /control_number), so the host wakes it and the flow thanks the customer.",
+  "kind": "event",
+  "manifest": "water-utility-tanzania",
+  "trigger": "example.city-water.bill.paid",
+  "request": {
+    "from": "system",
+    "method": "POST",
+    "url": "https://hooks.flowbuilder.example/fcp/events/conn_cw55/s_01",
+    "headers": {
+      "Content-Type": "application/cloudevents+json",
+      "FCP-Version": "2026-12-22",
+      "webhook-id": "evt_cw_tz_40017",
+      "webhook-timestamp": "1807707764",
+      "webhook-signature": "v1,9g6AJW/KKhJr7lm9NNqQIv19pvnLsif4ddt7+9eQ2yU="
+    },
+    "body": {
+      "specversion": "1.0",
+      "id": "evt_cw_tz_40017",
+      "source": "https://api.city-water.example/fcp",
+      "type": "example.city-water.bill.paid",
+      "subject": "991400287153",
+      "time": "2027-04-14T13:02:41Z",
+      "datacontenttype": "application/json",
+      "fcpsubscription": "sub_cw_tz_1",
+      "fcprevision": 1,
+      "data": {
+        "control_number": "991400287153",
+        "account_number": "100234567",
+        "amount": {
+          "amount_minor": 2500000,
+          "currency": "TZS"
+        },
+        "paid_at": "2027-04-14T16:02:41+03:00"
+      }
+    },
+    "schema": "event.schema.json#/$defs/webhook"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "result": "woke",
+      "run_id": "run_Tz4b1"
+    },
+    "schema": "event-ack.schema.json"
+  }
+}

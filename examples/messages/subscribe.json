@@ -1,0 +1,54 @@
+{
+  "title": "Trigger: subscribe",
+  "description": "The host subscribes one URL per connection and subscription, with a filter from the trigger's filter schema. The Location header is the handle for renew and delete.",
+  "kind": "subscribe",
+  "manifest": "parcel-carrier-mexico",
+  "trigger": "example.parcelco.shipment.status_changed",
+  "request": {
+    "from": "host",
+    "method": "POST",
+    "url": "https://api.parcelco.example/fcp/subscriptions",
+    "headers": {
+      "Authorization": "Bearer <access token from the stored connection>",
+      "FCP-Version": "2026-12-22",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "trigger": "example.parcelco.shipment.status_changed",
+      "revision": 2,
+      "filter": {
+        "status": [
+          "out_for_delivery",
+          "failed_attempt",
+          "delivered"
+        ]
+      },
+      "url": "https://hooks.flowbuilder.example/fcp/events/conn_pc81/s_01",
+      "ttl_s": 2592000
+    },
+    "schema": "subscription.schema.json#/$defs/request"
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "Content-Type": "application/json",
+      "FCP-Version": "2026-12-22",
+      "Location": "https://api.parcelco.example/fcp/subscriptions/sub_4Nf0"
+    },
+    "body": {
+      "id": "sub_4Nf0",
+      "trigger": "example.parcelco.shipment.status_changed",
+      "revision": 2,
+      "url": "https://hooks.flowbuilder.example/fcp/events/conn_pc81/s_01",
+      "filter": {
+        "status": [
+          "out_for_delivery",
+          "failed_attempt",
+          "delivered"
+        ]
+      },
+      "expires_at": "2027-05-11T15:00:00Z"
+    },
+    "schema": "subscription.schema.json#/$defs/response"
+  }
+}

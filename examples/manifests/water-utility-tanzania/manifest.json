@@ -1,0 +1,373 @@
+{
+  "fcp": "2026-12-22",
+  "system": {
+    "id": "example.city-water",
+    "name": {
+      "sw": "Mamlaka ya Maji Safi na Usafi wa Mazingira ya Jiji (mfano)",
+      "en": "City Water and Sanitation Authority (example)"
+    },
+    "description": {
+      "sw": "Bili, namba za malipo, ripoti za uvujaji na taarifa za ukatizaji wa maji kwa mamlaka ya maji safi na usafi wa mazingira ya jiji. Huu ni mfano wa kufundishia tu, si API rasmi ya mamlaka yoyote ya maji.",
+      "en": "Bills, payment control numbers, leak reports and supply notices for a city water and sanitation authority. Illustrative only: this is not the official API of any utility."
+    },
+    "docs_url": "https://city-water.example/developers",
+    "support": { "email": "developers@city-water.example" }
+  },
+  "base_url": "https://api.city-water.example/fcp",
+  "languages": ["sw", "en"],
+  "capabilities": ["core", "async", "triggers", "realtime"],
+  "auth": [
+    {
+      "type": "api_key",
+      "in": "header",
+      "name": "X-Api-Key",
+      "title": { "sw": "Ufunguo wa API wa mshirika", "en": "Partner API key" },
+      "setup_url": "https://city-water.example/developers/keys"
+    }
+  ],
+  "connection_test": "whoami",
+  "actions": [
+    {
+      "id": "whoami",
+      "revision": 1,
+      "title": { "sw": "Kagua muunganisho", "en": "Check connection" },
+      "effects": ["reads"],
+      "latency": "instant",
+      "input": { "type": "object", "properties": {}, "additionalProperties": false },
+      "outcomes": [
+        {
+          "name": "connected",
+          "class": "success",
+          "title": { "sw": "Imeunganishwa", "en": "Connected" },
+          "output": {
+            "type": "object",
+            "required": ["partner_name"],
+            "properties": { "partner_name": { "type": "string" } }
+          }
+        }
+      ],
+      "examples": [
+        { "input": {}, "outcome": "connected", "output": { "partner_name": "Huduma kwa Wateja kwa Simu" } }
+      ]
+    },
+    {
+      "id": "get_bill",
+      "revision": 1,
+      "title": { "sw": "Angalia bili ya maji", "en": "Look up a water bill" },
+      "description": {
+        "sw": "Hurudisha kiasi kinachodaiwa kwenye akaunti ya maji, tarehe ya mwisho ya kulipa na hali ya bili.",
+        "en": "Returns the amount due on a water account, the due date and whether the bill is overdue."
+      },
+      "effects": ["reads"],
+      "latency": "instant",
+      "input": {
+        "type": "object",
+        "required": ["account_number"],
+        "properties": {
+          "account_number": {
+            "type": "string",
+            "title": "Account number",
+            "pattern": "^[0-9]{9}$",
+            "x-fcp-short-title": { "sw": "Namba ya akaunti", "en": "Account no." }
+          }
+        },
+        "additionalProperties": false
+      },
+      "outcomes": [
+        {
+          "name": "found",
+          "class": "success",
+          "title": { "sw": "Bili imepatikana", "en": "Bill found" },
+          "output": {
+            "type": "object",
+            "required": ["amount_due", "due_date", "status"],
+            "properties": {
+              "amount_due": { "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/money" },
+              "due_date": { "type": "string", "format": "date" },
+              "status": { "enum": ["current", "overdue"] }
+            }
+          }
+        },
+        {
+          "name": "account_not_found",
+          "class": "negative",
+          "title": { "sw": "Akaunti haikupatikana", "en": "Account not found" },
+          "output": { "type": "object", "properties": {} }
+        },
+        {
+          "name": "account_closed",
+          "class": "negative",
+          "optional": true,
+          "title": { "sw": "Akaunti imefungwa", "en": "Account closed" },
+          "output": {
+            "type": "object",
+            "properties": { "closed_on": { "type": "string", "format": "date" } }
+          }
+        }
+      ],
+      "examples": [
+        {
+          "input": { "account_number": "100234567" },
+          "outcome": "found",
+          "output": { "amount_due": { "amount_minor": 2500000, "currency": "TZS" }, "due_date": "2027-04-30", "status": "current" }
+        },
+        {
+          "input": { "account_number": "100998877" },
+          "outcome": "found",
+          "output": { "amount_due": { "amount_minor": 8735000, "currency": "TZS" }, "due_date": "2027-03-31", "status": "overdue" }
+        },
+        { "input": { "account_number": "999999999" }, "outcome": "account_not_found", "output": {} },
+        { "input": { "account_number": "100000451" }, "outcome": "account_closed", "output": { "closed_on": "2026-11-30" } }
+      ]
+    },
+    {
+      "id": "get_control_number",
+      "revision": 1,
+      "title": { "sw": "Pata namba ya malipo", "en": "Get a payment control number" },
+      "description": {
+        "sw": "Hutoa namba ya malipo (control number) ya tarakimu 12 kwa mfumo wa malipo wa kielektroniki wa serikali. Mteja analipa kwa namba hiyo kupitia benki au pesa ya simu, na tukio la bill.paid hufika malipo yanapopokelewa.",
+        "en": "Issues a 12-digit payment control number under the government electronic payment model. The customer pays it at a bank or by mobile money, and a bill.paid event arrives when the payment is received."
+      },
+      "effects": ["writes"],
+      "latency": "interactive",
+      "input": {
+        "type": "object",
+        "required": ["account_number", "amount"],
+        "properties": {
+          "account_number": {
+            "type": "string",
+            "title": "Account number",
+            "pattern": "^[0-9]{9}$",
+            "x-fcp-short-title": { "sw": "Namba ya akaunti", "en": "Account no." }
+          },
+          "amount": {
+            "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/money",
+            "title": "Amount to pay",
+            "x-fcp-short-title": { "sw": "Kiasi", "en": "Amount" }
+          }
+        },
+        "additionalProperties": false
+      },
+      "outcomes": [
+        {
+          "name": "issued",
+          "class": "success",
+          "title": { "sw": "Namba ya malipo imetolewa", "en": "Control number issued" },
+          "output": {
+            "type": "object",
+            "required": ["control_number", "amount", "expires_at"],
+            "properties": {
+              "control_number": { "type": "string", "pattern": "^[0-9]{12}$" },
+              "amount": { "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/money" },
+              "expires_at": { "type": "string", "format": "date-time" }
+            }
+          }
+        },
+        {
+          "name": "no_balance_due",
+          "class": "negative",
+          "title": { "sw": "Hakuna deni la kulipa", "en": "Nothing to pay" },
+          "output": { "type": "object", "properties": {} }
+        },
+        {
+          "name": "account_not_found",
+          "class": "negative",
+          "title": { "sw": "Akaunti haikupatikana", "en": "Account not found" },
+          "output": { "type": "object", "properties": {} }
+        }
+      ],
+      "examples": [
+        {
+          "input": { "account_number": "100234567", "amount": { "amount_minor": 2500000, "currency": "TZS" } },
+          "outcome": "issued",
+          "output": { "control_number": "991400287153", "amount": { "amount_minor": 2500000, "currency": "TZS" }, "expires_at": "2027-05-14T23:59:59+03:00" }
+        },
+        {
+          "input": { "account_number": "100555012", "amount": { "amount_minor": 1000000, "currency": "TZS" } },
+          "outcome": "no_balance_due",
+          "output": {}
+        },
+        {
+          "input": { "account_number": "999999999", "amount": { "amount_minor": 1000000, "currency": "TZS" } },
+          "outcome": "account_not_found",
+          "output": {}
+        }
+      ]
+    },
+    {
+      "id": "report_leak",
+      "revision": 1,
+      "title": { "sw": "Ripoti uvujaji wa maji", "en": "Report a water leak" },
+      "description": {
+        "sw": "Husajili uvujaji. Ikiwa eneo hilo tayari lina kazi ya matengenezo, ripoti huongezwa kwenye kazi hiyo (reported). Vinginevyo mkaguzi hupangwa (under_inspection) na matokeo ya ukaguzi hufika baadaye.",
+        "en": "Logs a leak. If a repair job already covers the spot, the report is added to it (reported). Otherwise an inspector is sent (under_inspection) and the result of the inspection arrives later."
+      },
+      "effects": ["writes"],
+      "latency": "interactive",
+      "input": {
+        "type": "object",
+        "required": ["location", "description"],
+        "properties": {
+          "location": {
+            "type": "object",
+            "title": "Location of the leak",
+            "required": ["lat", "lng"],
+            "properties": {
+              "lat": { "type": "number", "minimum": -90, "maximum": 90 },
+              "lng": { "type": "number", "minimum": -180, "maximum": 180 }
+            },
+            "additionalProperties": false,
+            "x-fcp-short-title": { "sw": "Mahali", "en": "Location" }
+          },
+          "description": {
+            "type": "string",
+            "title": "What the reporter sees",
+            "maxLength": 500,
+            "x-fcp-short-title": { "sw": "Maelezo", "en": "Description" }
+          },
+          "reporter_phone": {
+            "type": "string",
+            "format": "e164",
+            "title": "Reporter phone",
+            "x-fcp-sensitive": "last4",
+            "x-fcp-short-title": { "sw": "Simu ya mtoa taarifa", "en": "Reporter phone" }
+          }
+        },
+        "additionalProperties": false
+      },
+      "outcomes": [
+        {
+          "name": "reported",
+          "class": "success",
+          "title": { "sw": "Imeongezwa kwenye matengenezo", "en": "Added to an existing repair" },
+          "output": {
+            "type": "object",
+            "required": ["ticket_id"],
+            "properties": { "ticket_id": { "type": "string" } }
+          }
+        },
+        {
+          "name": "under_inspection",
+          "class": "pending",
+          "title": { "sw": "Ukaguzi umepangwa", "en": "Inspection arranged" },
+          "resolves_to": ["repair_scheduled", "not_found_on_site"],
+          "output": {
+            "type": "object",
+            "required": ["ticket_id", "inspect_by"],
+            "properties": {
+              "ticket_id": { "type": "string" },
+              "inspect_by": { "type": "string", "format": "date-time" }
+            }
+          }
+        },
+        {
+          "name": "repair_scheduled",
+          "class": "success",
+          "title": { "sw": "Matengenezo yamepangwa", "en": "Repair scheduled" },
+          "output": {
+            "type": "object",
+            "required": ["ticket_id", "repair_on"],
+            "properties": {
+              "ticket_id": { "type": "string" },
+              "repair_on": { "type": "string", "format": "date" }
+            }
+          }
+        },
+        {
+          "name": "not_found_on_site",
+          "class": "negative",
+          "title": { "sw": "Uvujaji haukuonekana eneo husika", "en": "No leak found on site" },
+          "output": {
+            "type": "object",
+            "required": ["ticket_id", "inspected_at"],
+            "properties": {
+              "ticket_id": { "type": "string" },
+              "inspected_at": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      ],
+      "examples": [
+        {
+          "input": { "location": { "lat": -6.8161, "lng": 39.2803 }, "description": "Bomba linavuja kando ya barabara, karibu na kituo cha daladala.", "reporter_phone": "+255700000123" },
+          "outcome": "under_inspection",
+          "output": { "ticket_id": "LK-2027-01884", "inspect_by": "2027-04-15T12:00:00+03:00" }
+        },
+        {
+          "input": { "location": { "lat": -6.7924, "lng": 39.2083 }, "description": "Water running across the road from a broken pipe." },
+          "outcome": "reported",
+          "output": { "ticket_id": "LK-2027-01790" }
+        },
+        {
+          "input": { "location": { "lat": -6.8161, "lng": 39.2803 }, "description": "Bomba linavuja kando ya barabara, karibu na kituo cha daladala." },
+          "outcome": "repair_scheduled",
+          "output": { "ticket_id": "LK-2027-01884", "repair_on": "2027-04-16" }
+        },
+        {
+          "input": { "location": { "lat": -6.7702, "lng": 39.2410 }, "description": "Maji yanatiririka chini ya ukuta." },
+          "outcome": "not_found_on_site",
+          "output": { "ticket_id": "LK-2027-01901", "inspected_at": "2027-04-15T10:40:00+03:00" }
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "type": "example.city-water.bill.paid",
+      "revision": 1,
+      "title": { "sw": "Bili imelipwa", "en": "Bill paid" },
+      "description": {
+        "sw": "Malipo yamepokelewa kwa namba ya malipo. Mtiririko unaosubiri namba hiyo huamshwa.",
+        "en": "A payment was received against a control number. A flow waiting on that control number is woken."
+      },
+      "payload": {
+        "type": "object",
+        "required": ["control_number", "account_number", "amount", "paid_at"],
+        "properties": {
+          "control_number": { "type": "string", "pattern": "^[0-9]{12}$" },
+          "account_number": { "type": "string" },
+          "amount": { "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/money" },
+          "paid_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "subject": "/control_number",
+      "correlation": ["/control_number"],
+      "delivery": ["webhook"],
+      "examples": [
+        { "control_number": "991400287153", "account_number": "100234567", "amount": { "amount_minor": 2500000, "currency": "TZS" }, "paid_at": "2027-04-14T16:02:41+03:00" }
+      ]
+    },
+    {
+      "type": "example.city-water.supply.interruption_scheduled",
+      "revision": 1,
+      "title": { "sw": "Ukatizaji wa maji uliopangwa", "en": "Planned supply interruption" },
+      "description": {
+        "sw": "Huduma ya maji itakatizwa katika eneo fulani kwa muda uliopangwa.",
+        "en": "Water supply to an area will be interrupted for a planned period."
+      },
+      "payload": {
+        "type": "object",
+        "required": ["area_code", "starts_at", "ends_at", "reason"],
+        "properties": {
+          "area_code": { "type": "string", "pattern": "^[A-Z]{3}-[0-9]{2}$" },
+          "starts_at": { "type": "string", "format": "date-time" },
+          "ends_at": { "type": "string", "format": "date-time" },
+          "reason": { "enum": ["planned_maintenance", "pipe_replacement", "low_source_levels", "other"] }
+        }
+      },
+      "filter": {
+        "type": "object",
+        "properties": {
+          "area_codes": { "type": "array", "title": "Areas", "uniqueItems": true, "items": { "type": "string", "pattern": "^[A-Z]{3}-[0-9]{2}$" } }
+        },
+        "additionalProperties": false
+      },
+      "subject": "/area_code",
+      "correlation": ["/area_code"],
+      "delivery": ["webhook"],
+      "examples": [
+        { "area_code": "KIN-04", "starts_at": "2027-04-20T08:00:00+03:00", "ends_at": "2027-04-20T18:00:00+03:00", "reason": "pipe_replacement" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "title": "Trigger: poll for events",
+  "description": "A host that cannot receive webhooks polls a trigger that declares poll delivery. The cursor carries all state; the system keeps none per host.",
+  "kind": "event_poll",
+  "manifest": "retail-stock-indonesia",
+  "trigger": "example.toko-nusantara.stock.back_in_stock",
+  "request": {
+    "from": "host",
+    "method": "GET",
+    "url": "https://api.toko-nusantara.example/fcp/events?trigger=example.toko-nusantara.stock.back_in_stock&cursor=c_0000913&limit=50",
+    "headers": {
+      "Authorization": "Bearer <access token from the stored connection>",
+      "FCP-Version": "2026-12-22",
+      "Accept": "application/json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "FCP-Version": "2026-12-22"
+    },
+    "body": {
+      "events": [
+        {
+          "specversion": "1.0",
+          "id": "evt_tn_000914",
+          "source": "https://api.toko-nusantara.example/fcp",
+          "type": "example.toko-nusantara.stock.back_in_stock",
+          "subject": "SKU-RICECOOKER-18",
+          "time": "2027-04-20T02:10:00Z",
+          "datacontenttype": "application/json",
+          "fcprevision": 1,
+          "data": {
+            "sku": "SKU-RICECOOKER-18",
+            "store_id": "bdg-dago",
+            "quantity_available": 6,
+            "price": {
+              "amount_minor": 45900000,
+              "currency": "IDR"
+            }
+          }
+        }
+      ],
+      "next_cursor": "c_0000914",
+      "poll_after_s": 60
+    },
+    "schema": "event-page.schema.json"
+  }
+}

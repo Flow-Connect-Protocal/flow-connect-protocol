@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowconnectprotocol.org/schema/2026-12-22/manifest.schema.json",
+  "title": "FCP manifest",
+  "description": "The document a system publishes (recommended at /.well-known/fcp) declaring who it is, how to authenticate, what it can do (actions) and what it can tell (triggers).",
+  "type": "object",
+  "required": ["fcp", "system", "base_url", "languages", "capabilities", "auth", "connection_test", "actions"],
+  "properties": {
+    "fcp": {
+      "description": "Protocol version this manifest is written for.",
+      "const": "2026-12-22"
+    },
+    "system": { "$ref": "#/$defs/system" },
+    "base_url": {
+      "description": "Absolute https URL that action, options and subscription paths are appended to. No query or fragment, no trailing slash.",
+      "allOf": [
+        { "$ref": "defs.schema.json#/$defs/httpsUrl" },
+        { "pattern": "^[^?#]*[^/?#]$" }
+      ]
+    },
+    "languages": {
+      "description": "Languages of the manifest's text. The first entry is the default language.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "defs.schema.json#/$defs/languageTag" }
+    },
+    "capabilities": {
+      "description": "Conformance levels and profiles the system implements. Must contain core.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "defs.schema.json#/$defs/capability" },
+      "contains": { "const": "core" }
+    },
+    "auth": {
+      "description": "Authentication methods the system accepts, in order of preference.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/authMethod" }
+    },
+    "connection_test": {
+      "description": "Id of a read-only action with no required input that a host calls to test a new connection.",
+      "$ref": "defs.schema.json#/$defs/identifier"
+    },
+    "actions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "if": { "required": ["href"] },
+        "then": { "$ref": "action.schema.json#/$defs/summary" },
+        "else": { "$ref": "action.schema.json" }
+      }
+    },
+    "triggers": {
+      "type": "array",
+      "items": { "$ref": "trigger.schema.json" }
+    },
+    "http_signatures": { "$ref": "#/$defs/httpSignatures" },
+    "extensions": {
+      "description": "Extensions used anywhere in this manifest or the messages of this system.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/extensionDeclaration" }
+    },
+    "ext": { "$ref": "defs.schema.json#/$defs/extensionData" }
+  },
+  "$defs": {
+    "system": {
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": {
+        "id": {
+          "description": "Reverse-DNS name under a domain the system operator controls, e.g. example.lakeside-clinic.",
+          "$ref": "defs.schema.json#/$defs/reverseDnsName"
+        },
+        "name": { "$ref": "defs.schema.json#/$defs/i18nText" },
+        "description": { "$ref": "defs.schema.json#/$defs/i18nText" },
+        "docs_url": { "$ref": "defs.schema.json#/$defs/httpsUrl" },
+        "icon_url": { "$ref": "defs.schema.json#/$defs/httpsUrl" },
+        "terms_url": { "$ref": "defs.schema.json#/$defs/httpsUrl" },
+        "privacy_url": { "$ref": "defs.schema.json#/$defs/httpsUrl" },
+        "support": {
+          "type": "object",
+          "properties": {
+            "url": { "$ref": "defs.schema.json#/$defs/httpsUrl" },
+            "email": { "type": "string", "format": "email" }
+          }
+        }
+      }
+    },
+    "authMethod": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "anyOf": [
+            { "enum": ["api_key", "oauth2_client_credentials", "none"] },
+            { "$ref": "defs.schema.json#/$defs/reverseDnsName" }
+          ]
+        },
+        "title": { "$ref": "defs.schema.json#/$defs/i18nText" },
+        "setup_url": {
+          "description": "Where an account owner obtains credentials and the signing secret.",
+          "$ref": "defs.schema.json#/$defs/httpsUrl"
+        },
+        "in": { "const": "header" },
+        "name": {
+          "description": "api_key: the header that carries the key.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9-]+$"
+        },
+        "prefix": {
+          "description": "api_key: text placed before the key in the header value, e.g. 'Bearer '.",
+          "type": "string",
+          "maxLength": 32
+        },
+        "token_url": { "$ref": "defs.schema.json#/$defs/httpsUrl" },
+        "scopes": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+        "audience": { "type": "string" },
+        "client_auth": { "enum": ["client_secret_basic", "client_secret_post"], "default": "client_secret_basic" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "api_key" } } },
+          "then": { "required": ["in", "name"] }
+        },
+        {
+          "if": { "properties": { "type": { "const": "oauth2_client_credentials" } } },
+          "then": { "required": ["token_url"] }
+        }
+      ]
+    },
+    "httpSignatures": {
+      "description": "http_signatures profile: RFC 9421 signatures on host-to-system requests.",
+      "type": "object",
+      "required": ["algorithms"],
+      "properties": {
+        "algorithms": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["ed25519", "hmac-sha256"] }
+        },
+        "required": { "type": "boolean", "default": false },
+        "key_registration_url": { "$ref": "defs.schema.json#/$defs/httpsUrl" }
+      }
+    },
+    "extensionDeclaration": {
+      "type": "object",
+      "required": ["id", "version", "stage"],
+      "properties": {
+        "id": { "$ref": "defs.schema.json#/$defs/reverseDnsName" },
+        "version": { "type": "string", "minLength": 1 },
+        "stage": { "enum": ["experimental", "beta", "stable"] },
+        "spec_url": { "$ref": "defs.schema.json#/$defs/httpsUrl" }
+      }
+    }
+  }
+}

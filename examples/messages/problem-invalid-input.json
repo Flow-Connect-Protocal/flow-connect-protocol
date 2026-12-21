@@ -1,0 +1,57 @@
+{
+  "title": "Call: technical problem (invalid_input)",
+  "description": "The input passed the schema but the system refused it. errors names the member by JSON Pointer. invalid_input is not retryable; the host takes the error exit.",
+  "kind": "call",
+  "manifest": "parcel-carrier-mexico",
+  "action": "reschedule_delivery",
+  "request": {
+    "from": "host",
+    "method": "POST",
+    "url": "https://api.parcelco.example/fcp/actions/reschedule_delivery",
+    "headers": {
+      "Authorization": "Bearer <access token from the stored connection>",
+      "FCP-Version": "2026-12-22",
+      "Content-Type": "application/json",
+      "Accept": "application/json, application/problem+json",
+      "Idempotency-Key": "\"zr1ij3S7c_3Y9DE-LuWB1n\"",
+      "traceparent": "00-ce652b99e058bd3c0b945f5b1d29e2d4-111963cf800c37a3-01"
+    },
+    "body": {
+      "revision": 1,
+      "input": {
+        "tracking_number": "MX-88412-PL",
+        "new_date": "2027-03-01"
+      },
+      "context": {
+        "run_id": "run_Lm3",
+        "step_id": "move_date",
+        "visit": 1,
+        "locale": "es-MX",
+        "timezone": "America/Mexico_City",
+        "deadline_ms": 5000,
+        "mode": "live"
+      }
+    },
+    "schema": "call-request.schema.json"
+  },
+  "response": {
+    "status": 400,
+    "headers": {
+      "Content-Type": "application/problem+json",
+      "FCP-Version": "2026-12-22"
+    },
+    "body": {
+      "type": "https://flowconnectprotocol.org/problems/invalid_input",
+      "title": "Input is not acceptable",
+      "status": 400,
+      "retryable": false,
+      "errors": [
+        {
+          "pointer": "/new_date",
+          "detail": "Date is in the past."
+        }
+      ]
+    },
+    "schema": "problem.schema.json"
+  }
+}

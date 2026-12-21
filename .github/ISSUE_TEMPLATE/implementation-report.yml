@@ -1,0 +1,22 @@
+name: Implementation report
+description: Tell us about an FCP host (flow builder) or system you built, and what was hard.
+labels: [implementation]
+body:
+  - type: dropdown
+    id: role
+    attributes:
+      label: Role
+      options: [Host (flow builder), System (API provider), Both]
+    validations:
+      required: true
+  - type: input
+    id: levels
+    attributes:
+      label: Conformance levels implemented
+      description: core, async, triggers, options, profiles…
+  - type: textarea
+    id: notes
+    attributes:
+      label: What worked, what was hard, what is missing
+    validations:
+      required: true

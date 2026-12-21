@@ -1,0 +1,36 @@
+{
+  "title": "Resume by push: heartbeat",
+  "description": "Underwriting is taking longer than planned. The system asks the host to extend the wait; the host grants an extension capped at its own maximum wait and says which expiry it granted.",
+  "kind": "heartbeat",
+  "manifest": "coop-lender-brazil",
+  "action": "submit_loan_application",
+  "pending_outcome": "under_review",
+  "request": {
+    "from": "system",
+    "method": "POST",
+    "url": "https://hooks.flowbuilder.example/fcp/resume/conn_hz01",
+    "headers": {
+      "Content-Type": "application/json",
+      "FCP-Version": "2026-12-22",
+      "webhook-id": "msg_2QxV11",
+      "webhook-timestamp": "1809111600",
+      "webhook-signature": "v1,uq2YO2TExBqetwxVbqnjPOrqOK9g9RDO04vGJl/4KD4="
+    },
+    "body": {
+      "token": "rt_kQ8vN3c0Zx1u7bJm2YtE5w",
+      "operation_id": "op_7Hq2Lm",
+      "extend_until": "2027-05-05T12:00:00Z"
+    },
+    "schema": "resume-request.schema.json#/$defs/heartbeat"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "expires_at": "2027-05-05T12:00:00Z"
+    },
+    "schema": "resume-request.schema.json#/$defs/heartbeatAck"
+  }
+}

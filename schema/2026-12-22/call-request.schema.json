@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowconnectprotocol.org/schema/2026-12-22/call-request.schema.json",
+  "title": "FCP call request",
+  "description": "Body of POST {base_url}/actions/{action_id}. Headers FCP-Version and Idempotency-Key are required as well.",
+  "type": "object",
+  "required": ["revision", "input", "context"],
+  "properties": {
+    "revision": {
+      "description": "The action revision the flow is pinned to.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "input": {
+      "description": "Resolved, typed input values; validates against the action's input schema.",
+      "type": "object"
+    },
+    "context": { "$ref": "#/$defs/context" },
+    "resume": { "$ref": "defs.schema.json#/$defs/resumeTarget" },
+    "ext": { "$ref": "defs.schema.json#/$defs/extensionData" }
+  },
+  "$defs": {
+    "context": {
+      "description": "Minimal run context. Core fields are always present; profile fields appear only when the action requests them and the host permits.",
+      "type": "object",
+      "required": ["run_id", "step_id", "visit", "locale", "timezone", "deadline_ms", "mode"],
+      "properties": {
+        "run_id": { "$ref": "#/$defs/opaqueId" },
+        "step_id": { "$ref": "#/$defs/opaqueId" },
+        "visit": {
+          "description": "1 on the first entry into this step in this run; incremented on each re-entry (loops).",
+          "type": "integer",
+          "minimum": 1
+        },
+        "locale": { "$ref": "defs.schema.json#/$defs/languageTag" },
+        "timezone": { "$ref": "defs.schema.json#/$defs/timezone" },
+        "deadline_ms": {
+          "description": "Remaining time budget for this call, in milliseconds, measured when the request is sent.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "mode": { "$ref": "defs.schema.json#/$defs/mode" },
+        "channel": { "$ref": "defs.schema.json#/$defs/channel" },
+        "contact": {
+          "description": "conversational profile: the person in the conversation. ref is opaque and pairwise per connection; phone and name only when requested and permitted.",
+          "type": "object",
+          "required": ["ref"],
+          "properties": {
+            "ref": { "$ref": "#/$defs/opaqueId" },
+            "phone": { "$ref": "defs.schema.json#/$defs/e164" },
+            "name": { "type": "string", "minLength": 1, "maxLength": 200 }
+          }
+        },
+        "test_outcome": {
+          "description": "test_mode profile: asks the system to produce this declared outcome.",
+          "$ref": "defs.schema.json#/$defs/identifier"
+        },
+        "ext": { "$ref": "defs.schema.json#/$defs/extensionData" }
+      },
+      "if": { "required": ["test_outcome"] },
+      "then": { "properties": { "mode": { "const": "test" } } }
+    },
+    "opaqueId": {
+      "description": "An opaque identifier minted by the host. Never contains personal data or secrets.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9._:-]+$"
+    }
+  }
+}

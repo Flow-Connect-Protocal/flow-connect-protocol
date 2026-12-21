@@ -1,0 +1,84 @@
+{
+  "id": "reserve_item",
+  "revision": 2,
+  "title": { "id": "Reservasi barang", "en": "Reserve an item" },
+  "description": {
+    "id": "Menahan barang di toko untuk diambil pelanggan. Reservasi otomatis batal setelah waktu tahan habis.",
+    "en": "Holds stock at a store for the customer to collect. The reservation lapses when the hold time ends."
+  },
+  "effects": ["writes"],
+  "latency": "instant",
+  "input": {
+    "type": "object",
+    "required": ["sku", "store_id", "quantity"],
+    "properties": {
+      "sku": { "type": "string", "title": "Product", "x-fcp-options": { "searchable": true } },
+      "store_id": { "type": "string", "title": "Store", "x-fcp-options": { "searchable": true, "depends_on": ["/sku"] } },
+      "quantity": { "type": "integer", "title": "Quantity", "minimum": 1, "maximum": 20 },
+      "hold_minutes": { "type": "integer", "title": "Hold for (minutes)", "minimum": 15, "maximum": 1440, "default": 120 }
+    },
+    "additionalProperties": false
+  },
+  "context": [
+    {
+      "field": "contact.ref",
+      "purpose": {
+        "id": "Mencegah satu pelanggan menahan stok yang sama berkali-kali.",
+        "en": "Stops one customer from holding the same stock many times."
+      }
+    }
+  ],
+  "outcomes": [
+    {
+      "name": "reserved",
+      "class": "success",
+      "title": { "id": "Berhasil direservasi", "en": "Reserved" },
+      "output": {
+        "type": "object",
+        "required": ["reservation_id", "hold_until", "total"],
+        "properties": {
+          "reservation_id": { "type": "string" },
+          "hold_until": { "type": "string", "format": "date-time" },
+          "total": { "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/money" }
+        }
+      }
+    },
+    {
+      "name": "insufficient_stock",
+      "class": "negative",
+      "title": { "id": "Stok tidak cukup", "en": "Not enough stock" },
+      "output": {
+        "type": "object",
+        "required": ["quantity_available"],
+        "properties": { "quantity_available": { "type": "integer", "minimum": 0 } }
+      }
+    },
+    {
+      "name": "store_closed",
+      "class": "negative",
+      "optional": true,
+      "title": { "id": "Toko tutup", "en": "Store closed" },
+      "output": {
+        "type": "object",
+        "properties": { "opens_at": { "type": "string", "format": "date-time" } }
+      }
+    }
+  ],
+  "examples": [
+    {
+      "input": { "sku": "SKU-RICE-5KG", "store_id": "jkt-senayan", "quantity": 2 },
+      "outcome": "reserved",
+      "output": { "reservation_id": "RSV-2-90133", "hold_until": "2027-04-12T18:30:00+07:00", "total": { "amount_minor": 15700000, "currency": "IDR" } }
+    },
+    {
+      "input": { "sku": "SKU-RICE-5KG", "store_id": "jkt-kemang", "quantity": 4 },
+      "outcome": "insufficient_stock",
+      "output": { "quantity_available": 1 }
+    },
+    {
+      "input": { "sku": "SKU-RICE-5KG", "store_id": "jkt-blok-m", "quantity": 1 },
+      "outcome": "store_closed",
+      "output": { "opens_at": "2027-04-13T08:00:00+07:00" }
+    }
+  ]
+}

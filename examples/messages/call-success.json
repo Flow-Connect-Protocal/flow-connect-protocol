@@ -1,0 +1,55 @@
+{
+  "title": "Call: success outcome",
+  "description": "A USSD menu asks a water utility for a bill under a tight deadline. The context carries only the core fields: the action requested nothing else, so the host sends no channel and no phone number.",
+  "kind": "call",
+  "manifest": "water-utility-kenya",
+  "action": "get_bill",
+  "request": {
+    "from": "host",
+    "method": "POST",
+    "url": "https://api.citywater.example/fcp/actions/get_bill",
+    "headers": {
+      "X-Api-Key": "<API key from the stored connection>",
+      "FCP-Version": "2026-12-22",
+      "Content-Type": "application/json",
+      "Accept": "application/json, application/problem+json",
+      "Idempotency-Key": "\"qTIPfgoL8BGiysN6ooIwV6\"",
+      "traceparent": "00-354f0062065e0cc41ddff6caf29c5d24-f5d7a16265f85869-01"
+    },
+    "body": {
+      "revision": 2,
+      "input": {
+        "account_number": "0451-22871"
+      },
+      "context": {
+        "run_id": "run_7Kx2b",
+        "step_id": "lookup_bill",
+        "visit": 1,
+        "locale": "sw-KE",
+        "timezone": "Africa/Nairobi",
+        "deadline_ms": 2500,
+        "mode": "live"
+      }
+    },
+    "schema": "call-request.schema.json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "FCP-Version": "2026-12-22"
+    },
+    "body": {
+      "outcome": "found",
+      "output": {
+        "amount_due": {
+          "amount_minor": 125050,
+          "currency": "KES"
+        },
+        "due_date": "2027-04-02",
+        "status": "overdue"
+      }
+    },
+    "schema": "result.schema.json#/$defs/sync"
+  }
+}

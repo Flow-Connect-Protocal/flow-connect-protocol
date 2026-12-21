@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowconnectprotocol.org/schema/2026-12-22/event-page.schema.json",
+  "title": "FCP event poll page",
+  "description": "Body of GET {base_url}/events?trigger={type}&cursor={cursor} for triggers that declare poll delivery.",
+  "type": "object",
+  "required": ["events", "next_cursor"],
+  "properties": {
+    "events": {
+      "type": "array",
+      "items": { "$ref": "event.schema.json" }
+    },
+    "next_cursor": {
+      "description": "Opaque cursor for the next request; returned even when no events are available.",
+      "type": "string",
+      "minLength": 1
+    },
+    "poll_after_s": {
+      "description": "Seconds to wait before the next poll when events is empty.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "ext": { "$ref": "defs.schema.json#/$defs/extensionData" }
+  }
+}

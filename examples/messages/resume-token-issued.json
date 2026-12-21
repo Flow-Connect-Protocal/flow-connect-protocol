@@ -1,0 +1,44 @@
+{
+  "title": "Resume by push: the token is issued",
+  "description": "The payer approved the prompt with their PIN. The system pushes the final outcome token_issued to the host's resume URL, signed under Standard Webhooks; the host checks signature, token and output, then continues the run on the token_issued exit, which sends the token to the customer.",
+  "kind": "resume",
+  "manifest": "electricity-utility-tanzania",
+  "action": "buy_token",
+  "pending_outcome": "awaiting_payment",
+  "request": {
+    "from": "system",
+    "method": "POST",
+    "url": "https://hooks.flowbuilder.example/fcp/resume/conn_np09",
+    "headers": {
+      "Content-Type": "application/json",
+      "FCP-Version": "2026-12-22",
+      "webhook-id": "msg_np_7Q2M41",
+      "webhook-timestamp": "1807726056",
+      "webhook-signature": "v1,3mhCALF7Q5nxwAc9+KADlRdMhVbC9N4iN0VZq4ufQ+U=",
+      "traceparent": "00-001652095b2e1eabab2e68444b7e2ebe-1d9080e83a1e0e6d-01"
+    },
+    "body": {
+      "token": "rt_Nf3kQ9zLw2Xb7cVt1MpRsA",
+      "operation_id": "op_pay_7Q2M41",
+      "outcome": "token_issued",
+      "output": {
+        "token": "57192046883104729916",
+        "units_kwh": 57.9,
+        "receipt_number": "RCP-2027-0414-88213",
+        "vat": {
+          "amount_minor": 305085,
+          "currency": "TZS"
+        },
+        "debt_recovered": {
+          "amount_minor": 0,
+          "currency": "TZS"
+        }
+      }
+    },
+    "schema": "resume-request.schema.json#/$defs/final"
+  },
+  "response": {
+    "status": 200,
+    "headers": {}
+  }
+}

@@ -1,0 +1,172 @@
+# 5. Outcomes and errors
+
+This chapter holds the core idea of FCP. Each action declares a closed list of outcomes: every way it can end that a flow author might want to draw as a separate path, each with its own typed output. Technical failures are something else: a short closed list of problem types owned by this specification. A host never has to interpret free text or guess an exit.
+
+## 5.1 The determinism rule
+
+Anything a flow author would want to draw as a separate path is a declared outcome, returned with HTTP 200 (or 202 when pending). HTTP error statuses are reserved for technical problems. "Account not found", "declined" and "slot taken" are outcomes, not 404, 402 or 409.
+
+- **[FCP-OUT-001]** _(system · core)_ A system MUST express every result a flow author could want to branch on as a declared outcome, and MUST NOT signal a declared result with an HTTP error status.
+
+## 5.2 Declaring outcomes
+
+| Member | Required | Meaning |
+|---|---|---|
+| `name` | yes | Identifier, unique in the action; never `error` or `timeout`. |
+| `class` | yes | `success`, `negative` or `pending` (5.3). |
+| `title`, `description` | `title` yes | Language maps; the label of the exit. |
+| `output` | yes | JSON Schema of the output for this outcome; root type object. |
+| `optional` | no | `true` if authors may leave the exit unwired (5.5). Default `false`. |
+| `resolves_to` | pending only | Final outcomes this pending outcome can end in ([chapter 6](06-resume.md)). |
+| `per_item_of` | no | JSON Pointer into the input to an array: one exit per item (5.6). |
+| `enabled_by` | no | JSON Pointer into the input to a boolean: the outcome exists only when it is true (5.6). |
+
+```json
+{
+  "name": "slot_taken",
+  "class": "negative",
+  "title": { "en": "Slot no longer free", "cy": "Nid yw'r amser ar gael mwyach" },
+  "output": {
+    "type": "object",
+    "required": ["alternatives"],
+    "properties": {
+      "alternatives": {
+        "type": "array",
+        "maxItems": 3,
+        "items": {
+          "type": "object",
+          "required": ["slot_id", "starts_at"],
+          "properties": { "slot_id": { "type": "string" }, "starts_at": { "type": "string", "format": "date-time" } }
+        }
+      }
+    }
+  }
+}
+```
+
+Every action declares at least one outcome; outcome names are unique within the action and are never `error` or `timeout`, which are reserved exits (manifest check M9, [3.7](03-discover.md#37-manifest-checks)).
+
+## 5.3 Outcome classes and reserved exits
+
+| Class | Produced by | Wire | Host behaviour | Examples |
+|---|---|---|---|---|
+| `success` | system | 200 | follow the exit, map the output | `booked`, `found`, `approved` |
+| `negative` | system | 200 | follow the exit; never retried | `slot_taken`, `declined`, `account_not_found` |
+| `pending` | system | 202 | wait for a final outcome from `resolves_to` ([chapter 6](06-resume.md)) | `under_review` |
+| `error` (reserved exit) | host | problem, invalid result, exhausted retries | retry only if retryable, then take `error` with the problem type | `rate_limited`, `effect_unknown` |
+| `timeout` (reserved exit) | host | deadline or wait expiry passed | take `timeout` | — |
+
+- **[FCP-OUT-002]** _(system · core)_ The `outcome` of a result MUST name an outcome that the requested revision declares and that is enabled for the request's input.
+- **[FCP-OUT-003]** _(system · core)_ The `output` of a result MUST validate against the output schema of its outcome.
+- **[FCP-OUT-004]** _(system · async)_ A pending outcome MUST declare `resolves_to`, a non-empty list of success or negative outcomes of the same action, and no other outcome may declare `resolves_to`; a system MUST NOT add `resolves_to` to a success or negative outcome.
+- **[FCP-OUT-005]** _(system · async)_ An action whose latency class is `deferred` MUST declare a pending outcome.
+
+## 5.4 Rendering an action as a step
+
+A host turns an action into a step. The step's form comes from `input`; its exits are the action's **effective outcomes** plus `error` and `timeout`. Effective outcomes are computed when the flow is designed:
+
+- an outcome with `per_item_of` becomes one exit per item the author configured;
+- an outcome with `enabled_by` is present only when the author set that flag to `true`;
+- a pending outcome is not an exit of its own when the step holds until the final outcome ([6.8](06-resume.md#68-how-a-step-waits)); its `resolves_to` outcomes are.
+
+- **[FCP-OUT-006]** _(host · core)_ A host MUST render every action as a step whose exits are its effective outcomes plus the reserved exits `error` and `timeout`.
+- **[FCP-OUT-007]** _(host · core)_ A host MUST NOT allow a flow version to be published while the exit of a non-optional effective outcome is unwired.
+
+## 5.5 Optional outcomes
+
+An optional outcome is one the system rarely returns and an author may reasonably choose not to handle, such as `not_registered`. If it arrives unwired, the host routes it to its own flow-level handler for that outcome's class, as it would any unhandled path. What that handler does (end the run, hand over to a person, send a generic message) is host behaviour.
+
+- **[FCP-OUT-008]** _(host · core)_ A host MUST route an optional outcome whose exit is unwired to a flow-level handler for the outcome's class, and MUST document that behaviour.
+
+## 5.6 Dynamic outcomes
+
+Some exits depend on how the author configured the step. Two declarations cover them without code:
+
+**`per_item_of`** points into the input to an array the author fills in. The outcome becomes one exit per item. Items are strings, or objects with a string `id`. The result names the selected item in `item`.
+
+```json
+"input": { "type": "object", "properties": { "stores": { "type": "array", "items": { "type": "string" } } } },
+"outcomes": [ { "name": "available_at", "class": "success", "per_item_of": "/stores", "output": { "...": "" } } ]
+```
+
+```json
+{ "outcome": "available_at", "item": "jkt-senayan", "output": { "store_id": "jkt-senayan", "quantity_available": 14, "price": { "amount_minor": 7850000, "currency": "IDR" } } }
+```
+
+**`enabled_by`** points into the input to a boolean. The outcome exists only when the author sets that boolean to `true` (or leaves it absent when its schema `default` is `true`). In the water-utility example, `known_outage` exists only when `check_known_outages` is on.
+
+Both pointers are manifest checks (M10, [3.7](03-discover.md#37-manifest-checks)); `per_item_of` never appears on a pending outcome.
+
+- **[FCP-OUT-009]** _(system · core)_ A result whose outcome declares `per_item_of` MUST include `item`, set to the key of one item of that array in the request: the string itself, or the object's `id`.
+- **[FCP-OUT-010]** _(system · core)_ A system MUST NOT return an outcome declared with `enabled_by` unless the member it points to is `true` in the request, or absent with a schema `default` of `true`.
+- **[FCP-OUT-011]** _(host · core)_ A host MUST treat input members referenced by `per_item_of` or `enabled_by` as static, requiring literal values at design time.
+
+## 5.7 Processing a result
+
+The host checks every result in a fixed order, and follows an exit only when every check passes:
+
+1. The HTTP status is 200, 202 or an error status. Anything else is `invalid_response`.
+2. For 200 and 202: the body is a result (`result.schema.json`). Otherwise `invalid_response`.
+3. The `outcome` is declared by the pinned revision and is effective for this step, including `item` for per-item outcomes. Otherwise `undeclared_outcome`.
+4. The class matches the status: success or negative with 200, pending with 202. Otherwise `invalid_response`.
+5. The `output` validates against the outcome's schema. Otherwise `invalid_response`.
+6. Map output members into variables, then follow the exit (or, for pending, start the wait of [chapter 6](06-resume.md)).
+
+- **[FCP-OUT-012]** _(host · core)_ A host MUST apply the checks of section 5.7, in order, to every result before following any exit.
+- **[FCP-OUT-013]** _(host · core)_ A host MUST NOT guess an exit: a result that fails a check MUST take the `error` exit with `undeclared_outcome` or `invalid_response`, and MUST NOT be retried.
+- **[FCP-OUT-014]** _(host · core)_ A host MUST map output members into flow variables only through JSON Pointers ([RFC 6901](https://www.rfc-editor.org/rfc/rfc6901)) into the validated output.
+- **[FCP-OUT-015]** _(host · core)_ On the `error` exit a host MUST make the problem type's short name available to the flow, and on the `timeout` exit of an action that is not read-only it MUST indicate that the effect may have happened.
+
+## 5.8 Technical problems
+
+Technical problems are reported as RFC 9457 problem details, `Content-Type: application/problem+json`, with a `type` from a closed list. Each type fixes the HTTP status and whether retrying can help. [Appendix A](appendix-a-problem-types.md) lists them in full; the base URI is `https://flowconnectprotocol.org/problems/`.
+
+| Type | Status | Retryable |
+|---|---|---|
+| `invalid_input` | 400 | no |
+| `unauthorized` | 401 | no |
+| `forbidden` | 403 | no |
+| `quota_exceeded` | 403 | no |
+| `unknown_action` | 404 | no |
+| `unknown_revision` | 404 | no |
+| `in_flight` | 409 | yes |
+| `gone` | 410 | no |
+| `idempotency_mismatch` | 422 | no |
+| `rate_limited` | 429 | yes |
+| `unsupported_version` | 400 | no |
+| `partial_failure` | 500 | no |
+| `unavailable` | 503 | yes |
+
+```http
+HTTP/1.1 503 Service Unavailable
+Retry-After: 2
+Content-Type: application/problem+json
+
+{
+  "type": "https://flowconnectprotocol.org/problems/unavailable",
+  "title": "Billing database is in maintenance",
+  "status": 503,
+  "retryable": true
+}
+```
+
+- **[FCP-ERR-001]** _(system · core)_ A system MUST report each technical problem as `application/problem+json` with a body that validates against `problem.schema.json`, whose `type` is one of the system problem types of Appendix A, and with the HTTP status Appendix A fixes for that type.
+- **[FCP-ERR-002]** _(system · core)_ A system MUST send `Retry-After` with `rate_limited` and `unavailable`.
+- **[FCP-ERR-003]** _(system · core)_ `unsupported_version` MUST list `supported_versions`, and `partial_failure` MUST list in `not_undone` every effect that happened and was not undone.
+- **[FCP-ERR-004]** _(system · core)_ `invalid_input` SHOULD list `errors`, each with a JSON Pointer to the offending input member.
+- **[FCP-ERR-005]** _(system · core)_ A system SHOULD report an unexpected internal failure as `unavailable` when a retry with the same Idempotency-Key is safe, and as `partial_failure` when an effect may have been partly applied.
+
+## 5.9 Responses a host does not recognise
+
+Frameworks and proxies sometimes answer before the system's FCP code runs. A host maps such responses by status:
+
+| Response | Treated as | Retryable |
+|---|---|---|
+| 408, 500, 502, 503 or 504 without a recognised problem body | `unavailable` | yes |
+| 429 without a recognised problem body | `rate_limited` | yes |
+| Any other status, or a body that is neither a result nor a problem | `invalid_response` | no |
+| Transport failure (DNS, connect, TLS, reset) | `unavailable` | yes |
+
+- **[FCP-ERR-006]** _(host · core)_ A host MUST handle responses that are not a recognised FCP result or problem as section 5.9 specifies.
+- **[FCP-ERR-007]** _(host · core)_ On `unauthorized` from a system it reaches with `oauth2_client_credentials`, a host MAY obtain a new access token and retry once with the same Idempotency-Key.
+- **[FCP-ERR-008]** _(host · core)_ A host MUST expose host-side problem types only on the `error` exit and MUST NOT send them to a system.

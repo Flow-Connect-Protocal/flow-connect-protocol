@@ -1,0 +1,165 @@
+# 6. Resume
+
+Some actions cannot finish while the host waits: a loan needs an underwriter, a consent request waits for a person to answer on their phone. Such an action declares a **pending** outcome. The system answers the call at once with HTTP 202, the pending outcome and an **operation**; the final outcome arrives later, by poll or by push. Hosts implement both, because hosts are few and systems are many; systems always support polling and are encouraged to push.
+
+```mermaid
+sequenceDiagram
+    participant H as Host
+    participant S as System
+    H->>S: POST /actions/submit_loan_application {…, resume: {url, token, expires_at}}
+    S-->>H: 202 {outcome: "under_review", output, operation: {id, status_url, poll_after_s, expires_at}}
+    Note over H: Run waits (durably)
+    H->>S: GET {status_url}
+    S-->>H: 202 Retry-After: 3600 {outcome: "under_review", …}
+    Note over S: Underwriter decides
+    S->>H: POST {resume.url} {token, operation_id, outcome: "approved", output} (signed)
+    H-->>S: 200
+    Note over H: Run continues on the "approved" exit
+```
+
+This chapter belongs to the `async` level.
+
+## 6.1 The pending result
+
+```json
+{
+  "outcome": "under_review",
+  "output": { "application_ref": "LN-2027-004113", "decision_expected_by": "2027-04-30T20:00:00Z" },
+  "operation": {
+    "id": "op_7Hq2Lm",
+    "status_url": "https://api.coop-lender.example/fcp/operations/op_7Hq2Lm",
+    "poll_after_s": 3600,
+    "expires_at": "2027-05-03T12:00:00Z"
+  }
+}
+```
+
+| `operation` member | Meaning |
+|---|---|
+| `id` | The system's identifier of the operation. |
+| `status_url` | Where the host polls; same origin as `base_url`. |
+| `poll_after_s` | Seconds before the first poll. |
+| `expires_at` | When the system will stop working on the operation without a final outcome. |
+
+- **[FCP-RES-001]** _(system · async)_ A system that declares any pending outcome MUST list `async` in its `capabilities`.
+- **[FCP-RES-002]** _(system · async)_ A pending result MUST include `operation` with `id`, `status_url`, `poll_after_s` and `expires_at`.
+- **[FCP-RES-003]** _(system · async)_ When a system cannot reach a final outcome within `context.deadline_ms` for an action that declares a pending outcome, it MUST return the pending result before the deadline.
+- **[FCP-RES-004]** _(system · async)_ `status_url` MUST be an https URL with the same origin as `base_url`.
+
+## 6.2 The resume target
+
+When it calls an action that declares a pending outcome, the host includes a resume target minted for this wait:
+
+```json
+"resume": {
+  "url": "https://hooks.flowbuilder.example/fcp/resume/conn_hz01",
+  "token": "rt_kQ8vN3c0Zx1u7bJm2YtE5w",
+  "expires_at": "2027-05-03T12:00:00Z"
+}
+```
+
+Retries of the same visit carry the same resume target: the token belongs to the wait, not to an HTTP attempt.
+
+- **[FCP-RES-005]** _(host · async)_ A host MUST include `resume` in every call to an action that declares a pending outcome.
+- **[FCP-RES-006]** _(host · async)_ A host MUST mint a new resume token for every wait, with at least 128 bits of entropy, bound to the tenant, connection, run, step and visit, valid for one final result only, expiring with the wait, and never accepted as a credential for anything else.
+- **[FCP-RES-007]** _(host · async)_ `resume.url` MUST be an https endpoint of the host dedicated to the connection.
+- **[FCP-RES-008]** _(system · async)_ A system MUST return `resume.token` exactly as received and MUST NOT use it for any other purpose.
+
+## 6.3 Polling
+
+`GET {status_url}` answers with the same envelopes as the call:
+
+| State | Status | Body |
+|---|---|---|
+| Still pending | 202, with `Retry-After` | The pending result (`operation-status.schema.json#/$defs/pending`) |
+| Final | 200 | `{ "operation_id", "outcome", "output", "item"? }` (`operation-status.schema.json#/$defs/final`) |
+| Unknown, cancelled, or expired with no final outcome | 410 | Problem `gone` |
+
+The final poll body carries exactly the outcome and output of the resume push, so poll and push are interchangeable and the first final result the host accepts wins.
+
+- **[FCP-RES-009]** _(system · async)_ While an operation is pending, `GET {status_url}` MUST answer 202 with `Retry-After` and the pending result.
+- **[FCP-RES-010]** _(system · async)_ Once an operation has a final outcome, `GET {status_url}` MUST answer 200 with the final envelope, whose `outcome` is one of the pending outcome's `resolves_to` and whose `output` validates against that outcome's schema.
+- **[FCP-RES-011]** _(system · async)_ Once an operation has a final outcome, every later poll answer and push for it MUST carry the same outcome and output.
+- **[FCP-RES-012]** _(system · async)_ A system SHOULD keep answering `GET {status_url}` with the final envelope until at least 24 hours after `expires_at`.
+- **[FCP-RES-013]** _(system · async)_ For an operation that is unknown, cancelled, or expired without a final outcome, `GET {status_url}` MUST answer 410 with the problem `gone`.
+- **[FCP-RES-014]** _(host · async)_ A host MUST support polling `status_url` and MUST NOT poll before `poll_after_s`, or the latest `Retry-After`, has elapsed.
+
+## 6.4 Push
+
+When the final outcome exists, the system POSTs it to `resume.url`, signed with the connection's signing secret under Standard Webhooks ([9.7](09-security.md#97-signing-system-to-host-messages)).
+
+```http
+POST /fcp/resume/conn_hz01 HTTP/1.1
+Host: hooks.flowbuilder.example
+Content-Type: application/json
+FCP-Version: 2026-12-22
+webhook-id: msg_2QxW9d
+webhook-timestamp: 1808936400
+webhook-signature: v1,<base64 HMAC-SHA256 of "msg_2QxW9d.1808936400.<body>">
+
+{
+  "token": "rt_kQ8vN3c0Zx1u7bJm2YtE5w",
+  "operation_id": "op_7Hq2Lm",
+  "outcome": "approved",
+  "output": {
+    "contract_id": "CT-55901",
+    "amount": { "amount_minor": 500000, "currency": "BRL" },
+    "monthly_installment": { "amount_minor": 45210, "currency": "BRL" },
+    "first_due": "2027-06-01"
+  }
+}
+```
+
+How the host answers:
+
+| Situation | Reply |
+|---|---|
+| First valid final result for the wait | 200 |
+| A repeat of the result already accepted (by push or poll) | 200, no change |
+| Missing or invalid signature, or timestamp more than 5 minutes off | 401 `unauthorized`, no change |
+| Token unknown, expired, cancelled, or already used by a different result | 410 `gone` |
+| Outcome not in `resolves_to`, or output invalid | 400 `invalid_input`; the wait ends on the `error` exit |
+
+- **[FCP-RES-015]** _(system · async)_ When a call carried `resume`, a system SHOULD POST the final envelope to `resume.url` as soon as the final outcome exists.
+- **[FCP-RES-016]** _(system · async)_ A resume POST MUST carry `FCP-Version`, `Content-Type: application/json`, a Standard Webhooks signature, and a body that validates against `resume-request.schema.json#/$defs/final`.
+- **[FCP-RES-017]** _(system · async)_ A system MUST NOT send a resume after `resume.expires_at`, as extended by heartbeats the host granted.
+- **[FCP-RES-018]** _(system · async)_ Retries of one resume delivery MUST reuse its `webhook-id`, and a system MUST stop retrying on any 2xx, 400, 401, 403, 404 or 410 reply, and no later than 72 hours after the first attempt.
+- **[FCP-RES-019]** _(system · async)_ On a 410 reply a system SHOULD record that its final result was not used, and compensate where its domain requires.
+- **[FCP-RES-020]** _(host · async)_ A host MUST accept resume POSTs at `resume.url` and answer them as the table of section 6.4 specifies.
+- **[FCP-RES-021]** _(host · async)_ The first final result a host accepts for a wait, by poll or by push, MUST decide the exit; later results MUST NOT change the run.
+
+## 6.5 Heartbeat
+
+A system that needs longer than planned may ask the host to extend the wait. The host grants an extension up to its own maximum wait and says what it granted.
+
+```json
+{ "token": "rt_kQ8vN3c0Zx1u7bJm2YtE5w", "operation_id": "op_7Hq2Lm", "extend_until": "2027-05-05T12:00:00Z" }
+```
+
+The host answers 200 with `{ "expires_at": "2027-05-05T12:00:00Z" }` (`resume-request.schema.json#/$defs/heartbeatAck`).
+
+- **[FCP-RES-022]** _(system · async)_ A system MAY send heartbeats to `resume.url`, signed like a resume, with a body that validates against `resume-request.schema.json#/$defs/heartbeat`.
+- **[FCP-RES-023]** _(host · async)_ A host MUST answer a valid heartbeat with 200 and the expiry it granted, which MUST NOT exceed the host's maximum wait.
+
+## 6.6 Cancel
+
+When a run stops waiting (the person hung up, an author ended the run), the host cancels the operation with `DELETE {status_url}`.
+
+- **[FCP-RES-024]** _(host · async)_ A host SHOULD send `DELETE {status_url}` when a run stops waiting for an operation before it has a final result.
+- **[FCP-RES-025]** _(system · async)_ A system MAY support cancellation, answering `DELETE {status_url}` with 204.
+- **[FCP-RES-026]** _(system · async)_ A system that does not support cancellation MUST answer `DELETE {status_url}` with 405, and after a cancellation it accepted MUST NOT deliver a resume for that operation.
+
+## 6.7 Expiry and timeout
+
+The wait's expiry is the earlier of `resume.expires_at` and `operation.expires_at`, moved later by any heartbeat the host granted.
+
+- **[FCP-RES-027]** _(host · async)_ A host MUST store waits and their timers durably, so that a restart neither loses a wait nor skips its expiry.
+- **[FCP-RES-028]** _(host · async)_ A host MUST take the `timeout` exit when a wait reaches its expiry without a final result.
+- **[FCP-RES-029]** _(host · async)_ A host SHOULD poll `status_url` once more before taking the `timeout` exit.
+
+## 6.8 How a step waits
+
+By default a step **holds** on a pending result: the run parks, the step's exits are the outcomes in `resolves_to` plus `error` and `timeout`, and the pending outcome's output is available to later steps. A host may instead let authors wire the pending outcome as an exit (to say "we will get back to you") and collect the final outcome in a later "await" step bound to the same operation.
+
+- **[FCP-RES-030]** _(host · async)_ A host MUST support holding a step on a pending result until a final outcome or the expiry, with the pending outcome's `resolves_to` outcomes as the step's exits.
+- **[FCP-RES-031]** _(host · async)_ A host MAY let authors wire the pending outcome as an exit and await the final outcome in a later step, provided every `resolves_to` outcome is wired in that later step.

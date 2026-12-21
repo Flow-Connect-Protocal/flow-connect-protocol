@@ -1,0 +1,52 @@
+{
+  "title": "Call: meter check inside a USSD session (realtime)",
+  "description": "A USSD menu checks a prepaid meter before a purchase. The session leaves little time, so the host sends a 2-second deadline; the system, which claims the realtime profile, answers an instant action well within it.",
+  "kind": "call",
+  "manifest": "electricity-utility-tanzania",
+  "action": "validate_meter",
+  "request": {
+    "from": "host",
+    "method": "POST",
+    "url": "https://api.national-power.example/fcp/actions/validate_meter",
+    "headers": {
+      "Authorization": "Bearer <access token from the stored connection>",
+      "FCP-Version": "2026-12-22",
+      "Content-Type": "application/json",
+      "Accept": "application/json, application/problem+json",
+      "Idempotency-Key": "\"YDhx306c62YF0D3YJkiO1C\"",
+      "traceparent": "00-d02a702ef7dd25ea59c73041d9b762b7-d699cd9d6ce813e0-01"
+    },
+    "body": {
+      "revision": 1,
+      "input": {
+        "meter_number": "14702238815"
+      },
+      "context": {
+        "run_id": "run_Um81",
+        "step_id": "hakiki_mita",
+        "visit": 1,
+        "locale": "sw-TZ",
+        "timezone": "Africa/Dar_es_Salaam",
+        "deadline_ms": 2000,
+        "mode": "live"
+      }
+    },
+    "schema": "call-request.schema.json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "FCP-Version": "2026-12-22"
+    },
+    "body": {
+      "outcome": "valid",
+      "output": {
+        "customer_name_masked": "J*** M******",
+        "tariff_code": "DOM-1",
+        "meter_status": "active"
+      }
+    },
+    "schema": "result.schema.json#/$defs/sync"
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "title": "Call: technical problem (partial_failure)",
+  "description": "The pickup fee was charged but the pickup could not be booked, and the charge could not be reversed automatically. not_undone tells the flow author exactly what happened.",
+  "kind": "call",
+  "manifest": "parcel-carrier-mexico",
+  "action": "create_pickup",
+  "request": {
+    "from": "host",
+    "method": "POST",
+    "url": "https://api.parcelco.example/fcp/actions/create_pickup",
+    "headers": {
+      "Authorization": "Bearer <access token from the stored connection>",
+      "FCP-Version": "2026-12-22",
+      "Content-Type": "application/json",
+      "Accept": "application/json, application/problem+json",
+      "Idempotency-Key": "\"7-EYf9jTgWAMMZuOlHnW1z\"",
+      "traceparent": "00-9e85c1acdf0ed8c87e6ec32a2666b923-2a37bb29fa9dae70-01"
+    },
+    "body": {
+      "revision": 1,
+      "input": {
+        "billing_account_key": "bk_live_example_only",
+        "address": {
+          "line1": "Av. Insurgentes Sur 1602",
+          "city": "Ciudad de México",
+          "postal_code": "03940",
+          "state": "CDMX"
+        },
+        "contact_phone": "+525512345678",
+        "parcels": 3,
+        "ready_from": "2027-04-12T09:00:00-06:00"
+      },
+      "context": {
+        "run_id": "run_Pk9",
+        "step_id": "book_pickup",
+        "visit": 1,
+        "locale": "es-MX",
+        "timezone": "America/Mexico_City",
+        "deadline_ms": 5000,
+        "mode": "live"
+      }
+    },
+    "schema": "call-request.schema.json"
+  },
+  "response": {
+    "status": 500,
+    "headers": {
+      "Content-Type": "application/problem+json",
+      "FCP-Version": "2026-12-22"
+    },
+    "body": {
+      "type": "https://flowconnectprotocol.org/problems/partial_failure",
+      "title": "Pickup not booked; fee already charged",
+      "status": 500,
+      "retryable": false,
+      "not_undone": [
+        {
+          "effect": "money",
+          "description": "Pickup fee of MXN 89.00 charged to the billing sub-account",
+          "ref": "CHG-118230"
+        }
+      ]
+    },
+    "schema": "problem.schema.json"
+  }
+}

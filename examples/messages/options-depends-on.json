@@ -1,0 +1,52 @@
+{
+  "title": "Options: values that depend on another field",
+  "description": "While the author configures find_slots, the builder fetches clinicians for the chosen service. Only the members named in depends_on are sent.",
+  "kind": "options",
+  "manifest": "clinic-uk",
+  "action": "find_slots",
+  "request": {
+    "from": "host",
+    "method": "POST",
+    "url": "https://api.lakeside-clinic.example/fcp/options",
+    "headers": {
+      "Authorization": "Bearer <access token from the stored connection>",
+      "FCP-Version": "2026-12-22",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "action": "find_slots",
+      "revision": 2,
+      "field": "/clinician_id",
+      "input": {
+        "service_id": "physio"
+      },
+      "cursor": null,
+      "locale": "en-GB"
+    },
+    "schema": "options.schema.json#/$defs/request"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "FCP-Version": "2026-12-22"
+    },
+    "body": {
+      "items": [
+        {
+          "value": "cl_okafor",
+          "title": "Dr Okafor",
+          "description": "Physiotherapist, Riverside"
+        },
+        {
+          "value": "cl_patel",
+          "title": "Ms Patel",
+          "description": "Physiotherapist, Hillside"
+        }
+      ],
+      "next_cursor": null,
+      "ttl_s": 300
+    },
+    "schema": "options.schema.json#/$defs/response"
+  }
+}

@@ -1,0 +1,378 @@
+{
+  "fcp": "2026-12-22",
+  "system": {
+    "id": "example.national-power",
+    "name": {
+      "sw": "Huduma ya Umeme ya Taifa (mfano)",
+      "en": "National Power Utility (example)"
+    },
+    "description": {
+      "sw": "Mita za umeme za malipo ya kabla, ununuzi wa tokeni kwa pesa ya simu na taarifa za kukatika kwa umeme. Huu ni mfano wa kufundishia tu, si API rasmi ya shirika lolote la umeme.",
+      "en": "Prepaid electricity meters, token purchases paid by mobile money, and outage notices. Illustrative only: this is not the official API of any utility."
+    },
+    "docs_url": "https://national-power.example/developers",
+    "support": { "email": "developers@national-power.example" }
+  },
+  "base_url": "https://api.national-power.example/fcp",
+  "languages": ["sw", "en"],
+  "capabilities": ["core", "async", "triggers", "realtime", "test_mode"],
+  "auth": [
+    {
+      "type": "oauth2_client_credentials",
+      "token_url": "https://auth.national-power.example/oauth2/token",
+      "scopes": ["meters.read", "tokens.sell", "outages.report"],
+      "audience": "https://api.national-power.example/fcp",
+      "client_auth": "client_secret_basic",
+      "title": { "sw": "Kitambulisho cha mshirika", "en": "Partner client credentials" },
+      "setup_url": "https://national-power.example/developers/credentials"
+    }
+  ],
+  "connection_test": "whoami",
+  "actions": [
+    {
+      "id": "whoami",
+      "revision": 1,
+      "title": { "sw": "Kagua muunganisho", "en": "Check connection" },
+      "effects": ["reads"],
+      "latency": "instant",
+      "input": { "type": "object", "properties": {}, "additionalProperties": false },
+      "outcomes": [
+        {
+          "name": "connected",
+          "class": "success",
+          "title": { "sw": "Imeunganishwa", "en": "Connected" },
+          "output": {
+            "type": "object",
+            "required": ["partner_name", "mode"],
+            "properties": {
+              "partner_name": { "type": "string" },
+              "mode": { "enum": ["live", "test"] }
+            }
+          }
+        }
+      ],
+      "examples": [
+        { "input": {}, "outcome": "connected", "output": { "partner_name": "Wakala wa Umeme kwa Simu", "mode": "live" } }
+      ]
+    },
+    {
+      "id": "validate_meter",
+      "revision": 1,
+      "title": { "sw": "Hakiki mita ya umeme", "en": "Check a prepaid meter" },
+      "description": {
+        "sw": "Huhakiki namba ya mita kabla ya kununua umeme na kurudisha jina la mteja likiwa limefichwa sehemu.",
+        "en": "Checks a meter number before a purchase and returns the customer's name, partly masked."
+      },
+      "effects": ["reads"],
+      "latency": "instant",
+      "input": {
+        "type": "object",
+        "required": ["meter_number"],
+        "properties": {
+          "meter_number": {
+            "type": "string",
+            "title": "Meter number",
+            "pattern": "^[0-9]{11}$",
+            "x-fcp-short-title": { "sw": "Namba ya mita", "en": "Meter no." }
+          }
+        },
+        "additionalProperties": false
+      },
+      "outcomes": [
+        {
+          "name": "valid",
+          "class": "success",
+          "title": { "sw": "Mita ni halali", "en": "Meter is valid" },
+          "output": {
+            "type": "object",
+            "required": ["customer_name_masked", "tariff_code", "meter_status"],
+            "properties": {
+              "customer_name_masked": { "type": "string", "x-fcp-sensitive": "redact" },
+              "tariff_code": { "type": "string" },
+              "meter_status": { "enum": ["active", "active_with_debt"] }
+            }
+          }
+        },
+        {
+          "name": "invalid_meter",
+          "class": "negative",
+          "title": { "sw": "Namba ya mita haitambuliki", "en": "Meter number not recognised" },
+          "output": { "type": "object", "properties": {} }
+        },
+        {
+          "name": "meter_blocked",
+          "class": "negative",
+          "title": { "sw": "Mita imezuiwa", "en": "Meter blocked" },
+          "output": {
+            "type": "object",
+            "required": ["reason"],
+            "properties": { "reason": { "enum": ["tamper_suspected", "account_suspended", "other"] } }
+          }
+        }
+      ],
+      "examples": [
+        {
+          "input": { "meter_number": "14702238815" },
+          "outcome": "valid",
+          "output": { "customer_name_masked": "J*** M******", "tariff_code": "DOM-1", "meter_status": "active" }
+        },
+        { "input": { "meter_number": "00000000000" }, "outcome": "invalid_meter", "output": {} },
+        { "input": { "meter_number": "14709910042" }, "outcome": "meter_blocked", "output": { "reason": "tamper_suspected" } }
+      ]
+    },
+    {
+      "id": "buy_token",
+      "revision": 1,
+      "title": { "sw": "Nunua umeme", "en": "Buy electricity" },
+      "description": {
+        "sw": "Hutuma ombi la malipo ya pesa ya simu kwenye simu ya mlipaji. Mlipaji akithibitisha kwa PIN, tokeni ya tarakimu 20 hutolewa. Hadi hapo matokeo ni awaiting_payment.",
+        "en": "Sends a mobile-money payment prompt to the payer's phone. When the payer approves it with their PIN, a 20-digit token is issued. Until then the outcome is awaiting_payment."
+      },
+      "effects": ["money", "writes", "notifies_person"],
+      "latency": "slow",
+      "input": {
+        "type": "object",
+        "required": ["meter_number", "amount", "payer_phone"],
+        "properties": {
+          "meter_number": {
+            "type": "string",
+            "title": "Meter number",
+            "pattern": "^[0-9]{11}$",
+            "x-fcp-short-title": { "sw": "Namba ya mita", "en": "Meter no." }
+          },
+          "amount": {
+            "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/money",
+            "title": "Amount to pay",
+            "x-fcp-short-title": { "sw": "Kiasi", "en": "Amount" }
+          },
+          "payer_phone": {
+            "type": "string",
+            "format": "e164",
+            "title": "Mobile-money number of the payer",
+            "x-fcp-sensitive": "last4",
+            "x-fcp-short-title": { "sw": "Simu ya mlipaji", "en": "Payer phone" }
+          }
+        },
+        "additionalProperties": false
+      },
+      "outcomes": [
+        {
+          "name": "awaiting_payment",
+          "class": "pending",
+          "title": { "sw": "Inasubiri malipo kwenye simu", "en": "Waiting for payment on the phone" },
+          "description": {
+            "sw": "Ombi la malipo limetumwa kwenye simu ya mlipaji.",
+            "en": "The payment prompt has been sent to the payer's phone."
+          },
+          "resolves_to": ["token_issued", "payment_failed", "payment_expired"],
+          "output": {
+            "type": "object",
+            "required": ["payment_ref", "prompt_expires_at"],
+            "properties": {
+              "payment_ref": { "type": "string" },
+              "prompt_expires_at": { "type": "string", "format": "date-time" }
+            }
+          }
+        },
+        {
+          "name": "token_issued",
+          "class": "success",
+          "title": { "sw": "Tokeni imetolewa", "en": "Token issued" },
+          "output": {
+            "type": "object",
+            "required": ["token", "units_kwh", "receipt_number", "vat", "debt_recovered"],
+            "properties": {
+              "token": { "type": "string", "pattern": "^[0-9]{20}$", "x-fcp-sensitive": "last4" },
+              "units_kwh": { "type": "number", "minimum": 0 },
+              "receipt_number": { "type": "string" },
+              "vat": { "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/money" },
+              "debt_recovered": { "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/money" }
+            }
+          }
+        },
+        {
+          "name": "payment_failed",
+          "class": "negative",
+          "title": { "sw": "Malipo yameshindikana", "en": "Payment failed" },
+          "output": {
+            "type": "object",
+            "required": ["reason"],
+            "properties": { "reason": { "enum": ["insufficient_funds", "declined_by_payer", "wallet_error"] } }
+          }
+        },
+        {
+          "name": "payment_expired",
+          "class": "negative",
+          "title": { "sw": "Ombi la malipo limeisha muda", "en": "Payment prompt expired" },
+          "output": { "type": "object", "properties": {} }
+        },
+        {
+          "name": "amount_too_low",
+          "class": "negative",
+          "title": { "sw": "Kiasi ni chini ya kiwango", "en": "Amount below the minimum" },
+          "output": {
+            "type": "object",
+            "required": ["minimum"],
+            "properties": { "minimum": { "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/money" } }
+          }
+        },
+        {
+          "name": "invalid_meter",
+          "class": "negative",
+          "optional": true,
+          "title": { "sw": "Namba ya mita haitambuliki", "en": "Meter number not recognised" },
+          "output": { "type": "object", "properties": {} }
+        }
+      ],
+      "examples": [
+        {
+          "input": { "meter_number": "14702238815", "amount": { "amount_minor": 2000000, "currency": "TZS" }, "payer_phone": "+255700000123" },
+          "outcome": "awaiting_payment",
+          "output": { "payment_ref": "PAY-7Q2M41", "prompt_expires_at": "2027-04-14T21:12:00+03:00" }
+        },
+        {
+          "input": { "meter_number": "14702238815", "amount": { "amount_minor": 2000000, "currency": "TZS" }, "payer_phone": "+255700000123" },
+          "outcome": "token_issued",
+          "output": {
+            "token": "57192046883104729916",
+            "units_kwh": 57.9,
+            "receipt_number": "RCP-2027-0414-88213",
+            "vat": { "amount_minor": 305085, "currency": "TZS" },
+            "debt_recovered": { "amount_minor": 0, "currency": "TZS" }
+          }
+        },
+        {
+          "input": { "meter_number": "14702238815", "amount": { "amount_minor": 2000000, "currency": "TZS" }, "payer_phone": "+255700000123" },
+          "outcome": "payment_failed",
+          "output": { "reason": "insufficient_funds" }
+        },
+        {
+          "input": { "meter_number": "14702238815", "amount": { "amount_minor": 2000000, "currency": "TZS" }, "payer_phone": "+255700000123" },
+          "outcome": "payment_expired",
+          "output": {}
+        },
+        {
+          "input": { "meter_number": "14702238815", "amount": { "amount_minor": 50000, "currency": "TZS" }, "payer_phone": "+255700000123" },
+          "outcome": "amount_too_low",
+          "output": { "minimum": { "amount_minor": 100000, "currency": "TZS" } }
+        },
+        {
+          "input": { "meter_number": "00000000000", "amount": { "amount_minor": 2000000, "currency": "TZS" }, "payer_phone": "+255700000123" },
+          "outcome": "invalid_meter",
+          "output": {}
+        }
+      ]
+    },
+    {
+      "id": "report_outage",
+      "revision": 1,
+      "title": { "sw": "Ripoti kukatika kwa umeme", "en": "Report a power outage" },
+      "effects": ["writes"],
+      "latency": "interactive",
+      "input": {
+        "type": "object",
+        "required": ["area_code"],
+        "properties": {
+          "area_code": {
+            "type": "string",
+            "title": "Area code",
+            "pattern": "^[A-Z]{3}-[0-9]{2}$",
+            "x-fcp-short-title": { "sw": "Eneo", "en": "Area" }
+          },
+          "meter_number": {
+            "type": "string",
+            "title": "Meter number (optional)",
+            "pattern": "^[0-9]{11}$",
+            "x-fcp-short-title": { "sw": "Namba ya mita", "en": "Meter no." }
+          }
+        },
+        "additionalProperties": false
+      },
+      "outcomes": [
+        {
+          "name": "reported",
+          "class": "success",
+          "title": { "sw": "Taarifa imepokelewa", "en": "Outage reported" },
+          "output": {
+            "type": "object",
+            "required": ["ticket_id"],
+            "properties": { "ticket_id": { "type": "string" } }
+          }
+        },
+        {
+          "name": "known_outage",
+          "class": "negative",
+          "title": { "sw": "Hitilafu tayari inajulikana", "en": "Outage already known" },
+          "output": {
+            "type": "object",
+            "required": ["area_code", "expected_restore_at"],
+            "properties": {
+              "area_code": { "type": "string" },
+              "expected_restore_at": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      ],
+      "examples": [
+        { "input": { "area_code": "MBZ-02", "meter_number": "14702238815" }, "outcome": "reported", "output": { "ticket_id": "OUT-2027-55120" } },
+        { "input": { "area_code": "KIN-04" }, "outcome": "known_outage", "output": { "area_code": "KIN-04", "expected_restore_at": "2027-04-14T23:30:00+03:00" } }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "type": "example.national-power.outage.started",
+      "revision": 1,
+      "title": { "sw": "Umeme umekatika", "en": "Power outage started" },
+      "payload": {
+        "type": "object",
+        "required": ["area_code", "at"],
+        "properties": {
+          "area_code": { "type": "string", "pattern": "^[A-Z]{3}-[0-9]{2}$" },
+          "at": { "type": "string", "format": "date-time" },
+          "affected_estimate": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "filter": {
+        "type": "object",
+        "properties": {
+          "area_codes": { "type": "array", "title": "Areas", "uniqueItems": true, "items": { "type": "string", "pattern": "^[A-Z]{3}-[0-9]{2}$" } }
+        },
+        "additionalProperties": false
+      },
+      "subject": "/area_code",
+      "correlation": ["/area_code"],
+      "delivery": ["webhook"],
+      "examples": [
+        { "area_code": "KIN-04", "at": "2027-04-14T19:42:00+03:00", "affected_estimate": 3200 }
+      ]
+    },
+    {
+      "type": "example.national-power.outage.restored",
+      "revision": 1,
+      "title": { "sw": "Umeme umerejea", "en": "Power restored" },
+      "payload": {
+        "type": "object",
+        "required": ["area_code", "at"],
+        "properties": {
+          "area_code": { "type": "string", "pattern": "^[A-Z]{3}-[0-9]{2}$" },
+          "at": { "type": "string", "format": "date-time" },
+          "affected_estimate": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "filter": {
+        "type": "object",
+        "properties": {
+          "area_codes": { "type": "array", "title": "Areas", "uniqueItems": true, "items": { "type": "string", "pattern": "^[A-Z]{3}-[0-9]{2}$" } }
+        },
+        "additionalProperties": false
+      },
+      "subject": "/area_code",
+      "correlation": ["/area_code"],
+      "delivery": ["webhook"],
+      "examples": [
+        { "area_code": "KIN-04", "at": "2027-04-14T22:58:00+03:00", "affected_estimate": 3200 }
+      ]
+    }
+  ]
+}

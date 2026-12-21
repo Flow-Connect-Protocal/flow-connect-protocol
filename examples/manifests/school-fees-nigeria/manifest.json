@@ -1,0 +1,264 @@
+{
+  "fcp": "2026-12-22",
+  "system": {
+    "id": "example.brightpath-schools",
+    "name": { "en": "BrightPath Schools Fees Portal" },
+    "description": { "en": "Fee balances, payment references and payment notices for a group of private schools." },
+    "docs_url": "https://brightpath-schools.example/developers",
+    "support": { "email": "bursary-tech@brightpath-schools.example" }
+  },
+  "base_url": "https://fees.brightpath-schools.example/fcp",
+  "languages": ["en"],
+  "capabilities": ["core", "triggers", "conversational", "test_mode"],
+  "auth": [
+    { "type": "api_key", "in": "header", "name": "X-Api-Key", "setup_url": "https://brightpath-schools.example/developers/keys" }
+  ],
+  "connection_test": "whoami",
+  "actions": [
+    {
+      "id": "whoami",
+      "revision": 1,
+      "title": { "en": "Check connection" },
+      "effects": ["reads"],
+      "latency": "instant",
+      "input": { "type": "object", "properties": {}, "additionalProperties": false },
+      "outcomes": [
+        {
+          "name": "connected",
+          "class": "success",
+          "title": { "en": "Connected" },
+          "output": {
+            "type": "object",
+            "required": ["school_group"],
+            "properties": { "school_group": { "type": "string" }, "campuses": { "type": "integer" } }
+          }
+        }
+      ],
+      "examples": [
+        { "input": {}, "outcome": "connected", "output": { "school_group": "BrightPath Schools", "campuses": 4 } }
+      ]
+    },
+    {
+      "id": "list_students",
+      "revision": 1,
+      "title": { "en": "List a guardian's students" },
+      "description": { "en": "Finds the students linked to the guardian's registered phone number, for the guardian to pick one." },
+      "effects": ["reads"],
+      "latency": "instant",
+      "input": { "type": "object", "properties": {}, "additionalProperties": false },
+      "context": [
+        {
+          "field": "contact.phone",
+          "required": true,
+          "purpose": { "en": "Students are linked to the guardian's registered phone number." }
+        }
+      ],
+      "outcomes": [
+        {
+          "name": "students_found",
+          "class": "success",
+          "title": { "en": "Students found" },
+          "output": {
+            "type": "object",
+            "required": ["choices"],
+            "properties": {
+              "choices": {
+                "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/choices",
+                "minItems": 1,
+                "maxItems": 10
+              }
+            }
+          }
+        },
+        {
+          "name": "no_students_linked",
+          "class": "negative",
+          "title": { "en": "No students linked to this phone" },
+          "output": { "type": "object", "properties": {} }
+        }
+      ],
+      "examples": [
+        {
+          "input": {},
+          "outcome": "students_found",
+          "output": {
+            "choices": [
+              { "id": "STU-10231", "title": "Adaeze O.", "description": "JSS 2, Ikeja campus" },
+              { "id": "STU-10877", "title": "Tunde O.", "description": "Primary 5, Ikeja campus" }
+            ]
+          }
+        },
+        {
+          "title": { "en": "A phone number with no linked students" },
+          "input": {},
+          "outcome": "no_students_linked",
+          "output": {}
+        }
+      ]
+    },
+    {
+      "id": "get_fee_balance",
+      "revision": 1,
+      "title": { "en": "Get fee balance" },
+      "effects": ["reads"],
+      "latency": "instant",
+      "input": {
+        "type": "object",
+        "required": ["student_id"],
+        "properties": {
+          "student_id": { "type": "string", "title": "Student", "pattern": "^STU-[0-9]{5}$" },
+          "term": { "type": "string", "title": "Term", "pattern": "^[0-9]{4}/[0-9]{4}-T[1-3]$", "description": "Defaults to the current term." }
+        },
+        "additionalProperties": false
+      },
+      "outcomes": [
+        {
+          "name": "balance_due",
+          "class": "success",
+          "title": { "en": "Balance due" },
+          "output": {
+            "type": "object",
+            "required": ["amount_due", "due_date", "term"],
+            "properties": {
+              "amount_due": { "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/money" },
+              "due_date": { "type": "string", "format": "date" },
+              "term": { "type": "string" }
+            }
+          }
+        },
+        {
+          "name": "fully_paid",
+          "class": "success",
+          "title": { "en": "Fully paid" },
+          "output": {
+            "type": "object",
+            "required": ["term"],
+            "properties": { "term": { "type": "string" }, "last_payment_on": { "type": "string", "format": "date" } }
+          }
+        },
+        {
+          "name": "student_not_found",
+          "class": "negative",
+          "title": { "en": "Student not found" },
+          "output": { "type": "object", "properties": {} }
+        }
+      ],
+      "examples": [
+        {
+          "input": { "student_id": "STU-10231" },
+          "outcome": "balance_due",
+          "output": { "amount_due": { "amount_minor": 18500000, "currency": "NGN" }, "due_date": "2027-04-25", "term": "2026/2027-T3" }
+        },
+        {
+          "input": { "student_id": "STU-10877" },
+          "outcome": "fully_paid",
+          "output": { "term": "2026/2027-T3", "last_payment_on": "2027-04-02" }
+        },
+        { "input": { "student_id": "STU-00000" }, "outcome": "student_not_found", "output": {} }
+      ]
+    },
+    {
+      "id": "create_payment_reference",
+      "revision": 2,
+      "title": { "en": "Create a payment reference" },
+      "description": { "en": "Creates a bank transfer reference for the outstanding balance and texts it to the guardian." },
+      "effects": ["writes", "notifies_person"],
+      "latency": "interactive",
+      "input": {
+        "type": "object",
+        "required": ["student_id"],
+        "properties": {
+          "student_id": { "type": "string", "title": "Student", "pattern": "^STU-[0-9]{5}$" },
+          "amount": {
+            "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/money",
+            "title": "Amount (defaults to the full balance)"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outcomes": [
+        {
+          "name": "reference_created",
+          "class": "success",
+          "title": { "en": "Payment reference created" },
+          "output": {
+            "type": "object",
+            "required": ["payment_reference", "bank_name", "account_number", "amount", "expires_at"],
+            "properties": {
+              "payment_reference": { "type": "string" },
+              "bank_name": { "type": "string" },
+              "account_number": { "type": "string", "pattern": "^[0-9]{10}$" },
+              "amount": { "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/money" },
+              "expires_at": { "type": "string", "format": "date-time" }
+            }
+          }
+        },
+        {
+          "name": "already_paid",
+          "class": "negative",
+          "title": { "en": "Nothing to pay" },
+          "output": { "type": "object", "properties": {} }
+        },
+        {
+          "name": "term_closed",
+          "class": "negative",
+          "title": { "en": "Term closed for online payment" },
+          "output": {
+            "type": "object",
+            "properties": { "bursary_contact": { "type": "string" } }
+          }
+        }
+      ],
+      "examples": [
+        {
+          "input": { "student_id": "STU-10231" },
+          "outcome": "reference_created",
+          "output": {
+            "payment_reference": "BPS-T3-10231-07",
+            "bank_name": "Example Bank",
+            "account_number": "9900123456",
+            "amount": { "amount_minor": 18500000, "currency": "NGN" },
+            "expires_at": "2027-04-25T23:59:00+01:00"
+          }
+        },
+        { "input": { "student_id": "STU-10877" }, "outcome": "already_paid", "output": {} },
+        { "input": { "student_id": "STU-09001" }, "outcome": "term_closed", "output": { "bursary_contact": "Bursar's office, Ikeja campus" } }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "type": "example.brightpath-schools.payment.received",
+      "revision": 1,
+      "title": { "en": "Fee payment received" },
+      "payload": {
+        "type": "object",
+        "required": ["payment_reference", "student_id", "amount", "paid_at", "balance_after"],
+        "properties": {
+          "payment_reference": { "type": "string" },
+          "student_id": { "type": "string" },
+          "amount": { "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/money" },
+          "balance_after": { "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/money" },
+          "paid_at": { "type": "string", "format": "date-time" },
+          "method": { "enum": ["bank_transfer", "card", "ussd"] },
+          "payer_phone": { "type": "string", "format": "e164", "x-fcp-sensitive": "last4" }
+        }
+      },
+      "subject": "/payment_reference",
+      "correlation": ["/payment_reference", "/student_id"],
+      "delivery": ["webhook"],
+      "profiles": { "conversational": { "contact": { "phone": "/payer_phone" } } },
+      "examples": [
+        {
+          "payment_reference": "BPS-T3-10231-07",
+          "student_id": "STU-10231",
+          "amount": { "amount_minor": 18500000, "currency": "NGN" },
+          "balance_after": { "amount_minor": 0, "currency": "NGN" },
+          "paid_at": "2027-04-20T10:14:52+01:00",
+          "method": "bank_transfer",
+          "payer_phone": "+2348000000123"
+        }
+      ]
+    }
+  ]
+}

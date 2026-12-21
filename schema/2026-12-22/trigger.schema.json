@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowconnectprotocol.org/schema/2026-12-22/trigger.schema.json",
+  "title": "FCP trigger",
+  "description": "An event type a system can deliver. Events start new runs or wake a waiting run whose correlation value matches.",
+  "type": "object",
+  "required": ["type", "revision", "title", "payload", "subject", "correlation", "delivery", "examples"],
+  "properties": {
+    "type": {
+      "description": "Event type: a reverse-DNS name that starts with the system id.",
+      "$ref": "defs.schema.json#/$defs/reverseDnsName"
+    },
+    "revision": { "type": "integer", "minimum": 1 },
+    "title": { "$ref": "defs.schema.json#/$defs/i18nText" },
+    "description": { "$ref": "defs.schema.json#/$defs/i18nText" },
+    "payload": { "$ref": "defs.schema.json#/$defs/jsonSchemaObject" },
+    "subject": {
+      "description": "JSON Pointer into the payload to the member the event is about; copied into the CloudEvents subject attribute.",
+      "$ref": "defs.schema.json#/$defs/jsonPointer"
+    },
+    "correlation": {
+      "description": "JSON Pointers into the payload to members that can identify a waiting run.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "defs.schema.json#/$defs/jsonPointer" }
+    },
+    "filter": {
+      "description": "Schema of the optional filter a host may send when subscribing.",
+      "$ref": "defs.schema.json#/$defs/inputSchema"
+    },
+    "delivery": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "defs.schema.json#/$defs/deliveryMode" },
+      "contains": { "const": "webhook" }
+    },
+    "examples": {
+      "description": "Example payloads; each validates against payload.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "object" }
+    },
+    "profiles": {
+      "type": "object",
+      "properties": {
+        "conversational": {
+          "type": "object",
+          "properties": {
+            "contact": {
+              "description": "JSON Pointers into the payload to the person the event concerns, so a host can start a conversation with them.",
+              "type": "object",
+              "properties": {
+                "phone": { "$ref": "defs.schema.json#/$defs/jsonPointer" },
+                "name": { "$ref": "defs.schema.json#/$defs/jsonPointer" },
+                "ref": { "$ref": "defs.schema.json#/$defs/jsonPointer" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "deprecated": { "type": "boolean" },
+    "sunset": { "$ref": "defs.schema.json#/$defs/date" },
+    "replaced_by": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "$ref": "defs.schema.json#/$defs/reverseDnsName" },
+        "revision": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "ext": { "$ref": "defs.schema.json#/$defs/extensionData" }
+  },
+  "if": { "required": ["deprecated"], "properties": { "deprecated": { "const": true } } },
+  "then": { "required": ["sunset"] }
+}

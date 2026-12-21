@@ -1,0 +1,69 @@
+{
+  "title": "Call: pending outcome (HTTP 202)",
+  "description": "A loan application needs human underwriting. The host sends a resume target minted for this wait; the system answers 202 with the pending outcome under_review and an operation to poll.",
+  "kind": "call",
+  "manifest": "coop-lender-brazil",
+  "action": "submit_loan_application",
+  "request": {
+    "from": "host",
+    "method": "POST",
+    "url": "https://api.coop-lender.example/fcp/actions/submit_loan_application",
+    "headers": {
+      "Authorization": "Bearer <access token from the stored connection>",
+      "FCP-Version": "2026-12-22",
+      "Content-Type": "application/json",
+      "Accept": "application/json, application/problem+json",
+      "Idempotency-Key": "\"Tgi0ZlorRQvqE1rzsjJBqQ\"",
+      "traceparent": "00-9ccb041cb9ab70ea761feaf0f15af950-3f94025ffef6353a-01"
+    },
+    "body": {
+      "revision": 1,
+      "input": {
+        "member_id": "C-88213",
+        "tax_id": "12345678909",
+        "amount": {
+          "amount_minor": 500000,
+          "currency": "BRL"
+        },
+        "term_months": 12,
+        "product_code": "micro_pf"
+      },
+      "context": {
+        "run_id": "run_55Qa",
+        "step_id": "apply",
+        "visit": 1,
+        "locale": "pt-BR",
+        "timezone": "America/Sao_Paulo",
+        "deadline_ms": 8000,
+        "mode": "live"
+      },
+      "resume": {
+        "url": "https://hooks.flowbuilder.example/fcp/resume/conn_hz01",
+        "token": "rt_kQ8vN3c0Zx1u7bJm2YtE5w",
+        "expires_at": "2027-05-03T12:00:00Z"
+      }
+    },
+    "schema": "call-request.schema.json"
+  },
+  "response": {
+    "status": 202,
+    "headers": {
+      "Content-Type": "application/json",
+      "FCP-Version": "2026-12-22"
+    },
+    "body": {
+      "outcome": "under_review",
+      "output": {
+        "application_ref": "LN-2027-004113",
+        "decision_expected_by": "2027-04-30T20:00:00Z"
+      },
+      "operation": {
+        "id": "op_7Hq2Lm",
+        "status_url": "https://api.coop-lender.example/fcp/operations/op_7Hq2Lm",
+        "poll_after_s": 3600,
+        "expires_at": "2027-05-03T12:00:00Z"
+      }
+    },
+    "schema": "result.schema.json#/$defs/pending"
+  }
+}

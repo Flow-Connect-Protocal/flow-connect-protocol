@@ -1,0 +1,151 @@
+# 13. Profiles
+
+Profiles are optional sets of features for particular kinds of hosts and systems. The core protocol knows nothing about channels or people: a core call carries no channel, no contact and no conversation. Hosts that talk with people over SMS, USSD, voice or chat need a little more, and so do systems that must answer while a caller waits, systems that want safe test runs, systems behind firewalls and regulated systems that require signed requests. Each profile adds just that, and each is claimed separately in `capabilities`.
+
+## 13.1 `conversational`
+
+For hosts whose flows talk with a person on a channel, and systems that need to know who that person is or how to offer them a choice.
+
+### Context fields
+
+An action requests these fields in its `context` list; the host sends them only when it implements the profile and its policy allows.
+
+| Field | Value | Meaning |
+|---|---|---|
+| `channel` | `sms`, `ussd`, `voice`, `chat`, `email`, `web`, `app` or `other` | The channel the person is using now. |
+| `contact.ref` | opaque string | A pairwise identifier for the person: stable for one person on one connection, different on every other connection. |
+| `contact.phone` | E.164 | The person's phone number. |
+| `contact.name` | string | The name the person gave, when the host has one. |
+
+```json
+"context": {
+  "run_id": "run_3Fp8w", "step_id": "pick_student", "visit": 1,
+  "locale": "en-NG", "timezone": "Africa/Lagos", "deadline_ms": 4000, "mode": "live",
+  "channel": "ussd",
+  "contact": { "ref": "ct_Xn4p0Q2h7RkL", "phone": "+2348031234567" }
+}
+```
+
+`contact.ref` is the default way for a system to recognise a returning person without receiving personal data. Phone numbers and names are sent only when an action asks for them, says why, and the host's tenant allows it.
+
+- **[FCP-PROF-001]** _(system · conversational)_ A system whose actions request any conversational context field MUST list `conversational` in its `capabilities`.
+- **[FCP-PROF-002]** _(host · conversational)_ A host that implements `conversational` MUST be able to send `channel`, `contact.ref`, `contact.phone` and `contact.name` when an action requests them and the tenant's policy permits it.
+- **[FCP-PROF-003]** _(host · conversational)_ `contact.ref` MUST be stable for one person on one connection, MUST differ for the same person on different connections, and MUST NOT be derivable from the person's phone number or other personal data without a secret the host keeps.
+- **[FCP-PROF-004]** _(host · conversational)_ Whenever a host sends `contact`, it MUST include `contact.ref`, and it MUST include `contact.phone` or `contact.name` only when the action requested that field.
+- **[FCP-PROF-005]** _(host · conversational)_ A host MUST let tenants refuse to send `contact.phone` and `contact.name` to a connection, and MUST show each requested field's `purpose` when a tenant decides.
+- **[FCP-PROF-006]** _(system · conversational)_ A system SHOULD request `contact.ref` rather than `contact.phone` or `contact.name` when it only needs to recognise a returning person.
+- **[FCP-PROF-007]** _(host · conversational)_ `channel` MUST be the channel the person is using when the call is made.
+
+### Choices
+
+Many outcomes offer a person a list to pick from: free slots, matching students, alternative dates. The `choices` convention gives every host one shape it can render on any channel, as buttons, list rows, a numbered USSD menu or spoken options:
+
+```json
+{
+  "outcome": "students_found",
+  "output": {
+    "choices": [
+      { "id": "stu_8812", "title": "Adaeze Okafor", "description": "JSS 2 Blue" },
+      { "id": "stu_8813", "title": "Chidi Okafor", "description": "Primary 5" }
+    ]
+  }
+}
+```
+
+In the output schema, the member refers to `https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/choices`. How the list is presented, and the wording around it, stay with the host.
+
+- **[FCP-PROF-008]** _(system · conversational)_ An output member intended to be offered to a person as a list of options MUST use the shared `choices` definition: an array of objects with a string `id`, a `title` and an optional `description`.
+- **[FCP-PROF-009]** _(system · conversational)_ A system SHOULD keep each choice `title` within 24 characters and write titles and descriptions in the language of `context.locale`.
+- **[FCP-PROF-010]** _(host · conversational)_ A host MUST be able to present a `choices` array on every channel it supports, and MUST make the `id` of the option the person picks available to the flow.
+
+### People in trigger payloads
+
+A trigger can say where in its payload the person it concerns can be found, so that a flow started by the event can reach them:
+
+```json
+"profiles": { "conversational": { "contact": { "phone": "/recipient_phone" } } }
+```
+
+- **[FCP-PROF-011]** _(system · conversational)_ The pointers in a trigger's `profiles.conversational.contact` MUST resolve in the payload schema to an E.164 string for `phone` and to strings for `name` and `ref`.
+- **[FCP-PROF-012]** _(host · conversational)_ Before a run started by an event contacts the person named by those pointers, a host MUST apply the tenant's consent, opt-out and messaging rules for that person and channel.
+
+## 13.2 `realtime`
+
+For voice calls, USSD sessions and live screens, where a person waits in silence for the answer. USSD gateways typically drop a session after a few seconds without a reply, and a caller notices a pause of more than about three seconds.
+
+| Latency class | Budget for the system's answer in `realtime` |
+|---|---|
+| `instant` | 1 s at p99 |
+| `interactive` | 3 s at p99 |
+| `slow`, `deferred` | Not offered on real-time channels unless the action declares a pending outcome; the pending result itself is returned within 3 s. |
+
+- **[FCP-PROF-013]** _(system · realtime)_ A system that claims `realtime` MUST answer calls to its `instant` actions within 1 second and to its `interactive` actions within 3 seconds at the 99th percentile, measured from receiving the request to sending the last byte of the response.
+- **[FCP-PROF-014]** _(system · realtime)_ For an action that declares a pending outcome, a system that claims `realtime` MUST return the pending result within 3 seconds whenever it cannot return a final outcome within that time.
+- **[FCP-PROF-015]** _(host · realtime)_ On a real-time channel, a host MUST NOT offer an action whose latency class is `slow` or `deferred` unless the action declares a pending outcome.
+- **[FCP-PROF-016]** _(host · realtime)_ On a real-time channel, a host MUST set `deadline_ms` to at most 5000 for the whole step, retries included.
+- **[FCP-PROF-017]** _(system · realtime)_ A system that claims `realtime` SHOULD publish its measured p99 latency per action.
+
+## 13.3 `test_mode`
+
+Flow authors need to try a flow end to end without moving money, messaging real people or booking real slots. In test mode a system validates everything as in live mode and produces outputs of the same shape, but does nothing real.
+
+```json
+"context": {
+  "run_id": "run_T3st9", "step_id": "book", "visit": 1,
+  "locale": "en-GB", "timezone": "Europe/London", "deadline_ms": 5000,
+  "mode": "test",
+  "test_outcome": "slot_taken"
+}
+```
+
+- **[FCP-PROF-018]** _(system · test_mode)_ A system that claims `test_mode` MUST accept `context.mode` `"test"` on every action, and a test-mode call MUST NOT cause any real-world effect: no money moved, no person contacted, no change visible to live calls.
+- **[FCP-PROF-019]** _(system · test_mode)_ In test mode a system MUST validate input and answer outcomes, outputs and problems exactly as the live rules of this specification require.
+- **[FCP-PROF-020]** _(system · test_mode)_ When `context.test_outcome` names an outcome that is enabled for the input, a system MUST answer with that outcome; when it names anything else, the system MUST answer `invalid_input`.
+- **[FCP-PROF-021]** _(system · test_mode)_ A system MUST keep stored idempotency responses for test mode separate from those for live mode.
+- **[FCP-PROF-022]** _(system · test_mode)_ A system MAY issue credentials that are valid only for test mode, and MUST answer `forbidden` when they are used for a live call.
+- **[FCP-PROF-023]** _(host · test_mode)_ A host MUST send `mode` `"test"` only from test runs and only to systems that list `test_mode`, and MUST NOT send `test_outcome` in live mode.
+- **[FCP-PROF-024]** _(system · test_mode)_ Events of a subscription created with `mode` `"test"` MUST carry `fcpmode` `"test"`, and a system MUST NOT send test events to a live subscription.
+- **[FCP-PROF-025]** _(host · test_mode)_ A host MUST NOT let a test-mode event start or wake a live run, nor a live event a test run.
+
+## 13.4 `worker_pull` (provisional)
+
+Some systems accept no inbound traffic at all: a clinic's on-premises records server, a cooperative's core banking host behind a firewall. With `worker_pull`, the system runs a worker that fetches calls from the host as jobs and reports their results. The host gives each pull-mode connection a `jobs_url` and a worker credential.
+
+| Worker request | Body | Answer |
+|---|---|---|
+| `POST {jobs_url}/lock` | `worker-pull.schema.json#/$defs/lockRequest` | 200, `$defs/lockResponse` (`jobs` may be empty) |
+| `POST {jobs_url}/{job_id}/complete` | `$defs/complete` (`outcome`, `output`, `item`?) | 204 |
+| `POST {jobs_url}/{job_id}/fail` | a problem (`problem.schema.json`) | 204 |
+| `POST {jobs_url}/{job_id}/extend` | `$defs/extend` (`lock_s`) | 200, the job with its new `locked_until` |
+
+The manifest is still published at an https URL, which may be static file hosting; the actions it declares run through the worker. This profile is provisional: how a pull-mode system publishes its manifest without any reachable host is an open question.
+
+- **[FCP-PROF-026]** _(host · worker_pull)_ A host that implements `worker_pull` MUST give each pull-mode connection its own `jobs_url` and worker credential, and MUST queue each call as a job instead of sending it.
+- **[FCP-PROF-027]** _(host · worker_pull)_ A job MUST validate against `worker-pull.schema.json#/$defs/job` and carry the action, revision, input, context and Idempotency-Key the call would have carried.
+- **[FCP-PROF-028]** _(host · worker_pull)_ A host MUST give a locked job to only one worker until its `locked_until`, and MAY give it to another worker after the lock lapses.
+- **[FCP-PROF-029]** _(system · worker_pull)_ A worker MUST apply the idempotency rules of chapter 10 to the job's `idempotency_key`, and MUST complete each job with a declared success or negative outcome or fail it with a problem.
+- **[FCP-PROF-030]** _(system · worker_pull)_ Actions served through worker pull MUST NOT declare pending outcomes; a worker that needs more time MUST extend the lock before it lapses.
+- **[FCP-PROF-031]** _(host · worker_pull)_ A host MUST check completions as section 5.7 specifies for results, and MUST take the `timeout` exit when the step's deadline passes before the job completes.
+
+## 13.5 `http_signatures` (provisional)
+
+Regulated systems sometimes need proof of which host sent a request and that nobody changed it on the way. This profile adds [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421) HTTP Message Signatures to host-to-system requests. Signatures add to credentials; they never replace them.
+
+```json
+"http_signatures": {
+  "algorithms": ["ed25519"],
+  "required": true,
+  "key_registration_url": "https://portal.civic-registry.example/keys"
+}
+```
+
+```http
+Content-Digest: sha-256=:<base64 SHA-256 of the body>:
+Signature-Input: fcp=("@method" "@target-uri" "content-digest" "fcp-version" "idempotency-key");created=1807160405;keyid="conn_cr04-k1";alg="ed25519"
+Signature: fcp=:<base64 Ed25519 signature>:
+```
+
+- **[FCP-PROF-032]** _(host · http_signatures)_ For a connection whose system declares `http_signatures`, a host that implements the profile MUST generate a key pair per connection with an algorithm the system lists, keep the private key in its vault, and register the public key at `key_registration_url` or show it to the user to register.
+- **[FCP-PROF-033]** _(host · http_signatures)_ When the system sets `required` to `true`, a host MUST sign every request to it under RFC 9421 with the label `fcp`, covering `@method`, `@target-uri`, `fcp-version`, `content-digest` when the request has a body (with a `Content-Digest` header as RFC 9530 defines), and `idempotency-key` when present, with the `created`, `keyid` and `alg` parameters.
+- **[FCP-PROF-034]** _(system · http_signatures)_ A system that sets `required` to `true` MUST answer `unauthorized` to a request whose signature is missing or does not verify, whose `Content-Digest` does not match the body, or whose `created` time differs from its clock by more than 5 minutes.
+- **[FCP-PROF-035]** _(system · http_signatures)_ A system MUST still authenticate the request's credentials when its signature verifies.

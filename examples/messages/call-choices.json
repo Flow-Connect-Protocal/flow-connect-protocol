@@ -1,0 +1,63 @@
+{
+  "title": "Call: conversational profile, choices output",
+  "description": "find_slots requests the channel, so the host sends it. The output follows the choices convention; the host renders it as SMS numbered options, list rows in a chat app, or DTMF prompts on a call.",
+  "kind": "call",
+  "manifest": "clinic-uk",
+  "action": "find_slots",
+  "request": {
+    "from": "host",
+    "method": "POST",
+    "url": "https://api.lakeside-clinic.example/fcp/actions/find_slots",
+    "headers": {
+      "Authorization": "Bearer <access token from the stored connection>",
+      "FCP-Version": "2026-12-22",
+      "Content-Type": "application/json",
+      "Accept": "application/json, application/problem+json",
+      "Idempotency-Key": "\"X7WLrwdjEuXJsJfra5ihWr\"",
+      "traceparent": "00-9879f78527cb54d93296fbe952425acb-02dc755ac06286ee-01"
+    },
+    "body": {
+      "revision": 2,
+      "input": {
+        "service_id": "physio",
+        "earliest": "2027-04-06",
+        "max_results": 2
+      },
+      "context": {
+        "run_id": "run_bk51",
+        "step_id": "offer_times",
+        "visit": 1,
+        "locale": "en-GB",
+        "timezone": "Europe/London",
+        "deadline_ms": 5000,
+        "mode": "live",
+        "channel": "sms"
+      }
+    },
+    "schema": "call-request.schema.json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "FCP-Version": "2026-12-22"
+    },
+    "body": {
+      "outcome": "slots_found",
+      "output": {
+        "choices": [
+          {
+            "id": "s_0915",
+            "title": "Tue 6 Apr 09:15"
+          },
+          {
+            "id": "s_1030",
+            "title": "Tue 6 Apr 10:30"
+          }
+        ],
+        "first_starts_at": "2027-04-06T09:15:00+01:00"
+      }
+    },
+    "schema": "result.schema.json#/$defs/sync"
+  }
+}

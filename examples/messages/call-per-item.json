@@ -1,0 +1,61 @@
+{
+  "title": "Call: one exit per item (per_item_of)",
+  "description": "The author listed two stores; the builder drew one available_at exit per store. The result names the item, so the host follows the jkt-senayan exit.",
+  "kind": "call",
+  "manifest": "retail-stock-indonesia",
+  "action": "check_availability",
+  "request": {
+    "from": "host",
+    "method": "POST",
+    "url": "https://api.toko-nusantara.example/fcp/actions/check_availability",
+    "headers": {
+      "Authorization": "Bearer <access token from the stored connection>",
+      "FCP-Version": "2026-12-22",
+      "Content-Type": "application/json",
+      "Accept": "application/json, application/problem+json",
+      "Idempotency-Key": "\"ZeuPUqhUlGeFigQIGFD5Lc\"",
+      "traceparent": "00-9bd43116320d8fa47586920598de0f49-13e3bfaa6b8474b7-01"
+    },
+    "body": {
+      "revision": 1,
+      "input": {
+        "sku": "SKU-RICE-5KG",
+        "stores": [
+          "jkt-kemang",
+          "jkt-senayan"
+        ],
+        "quantity": 2
+      },
+      "context": {
+        "run_id": "run_Q81mz",
+        "step_id": "where_in_stock",
+        "visit": 1,
+        "locale": "id-ID",
+        "timezone": "Asia/Jakarta",
+        "deadline_ms": 3000,
+        "mode": "live"
+      }
+    },
+    "schema": "call-request.schema.json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "FCP-Version": "2026-12-22"
+    },
+    "body": {
+      "outcome": "available_at",
+      "item": "jkt-senayan",
+      "output": {
+        "store_id": "jkt-senayan",
+        "quantity_available": 14,
+        "price": {
+          "amount_minor": 7850000,
+          "currency": "IDR"
+        }
+      }
+    },
+    "schema": "result.schema.json#/$defs/sync"
+  }
+}

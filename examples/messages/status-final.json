@@ -1,0 +1,42 @@
+{
+  "title": "Resume by poll: final outcome",
+  "description": "When the decision is made, the status URL answers 200 with the final envelope. Its outcome and output are identical to the resume callback, so whichever reaches the host first wins and the other is a duplicate.",
+  "kind": "operation_status",
+  "manifest": "coop-lender-brazil",
+  "action": "submit_loan_application",
+  "pending_outcome": "under_review",
+  "request": {
+    "from": "host",
+    "method": "GET",
+    "url": "https://api.coop-lender.example/fcp/operations/op_7Hq2Lm",
+    "headers": {
+      "Authorization": "Bearer <access token from the stored connection>",
+      "FCP-Version": "2026-12-22",
+      "Accept": "application/json, application/problem+json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "FCP-Version": "2026-12-22"
+    },
+    "body": {
+      "operation_id": "op_7Hq2Lm",
+      "outcome": "approved",
+      "output": {
+        "contract_id": "CT-55901",
+        "amount": {
+          "amount_minor": 500000,
+          "currency": "BRL"
+        },
+        "monthly_installment": {
+          "amount_minor": 45210,
+          "currency": "BRL"
+        },
+        "first_due": "2027-06-01"
+      }
+    },
+    "schema": "operation-status.schema.json#/$defs/final"
+  }
+}

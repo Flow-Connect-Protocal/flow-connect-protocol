@@ -1,0 +1,59 @@
+{
+  "title": "Call: technical problem (idempotency_mismatch)",
+  "description": "The same Idempotency-Key arrived with a different input (parcels changed from 3 to 4). The system refuses with 422; context and resume are never part of the fingerprint.",
+  "kind": "call",
+  "manifest": "parcel-carrier-mexico",
+  "action": "create_pickup",
+  "request": {
+    "from": "host",
+    "method": "POST",
+    "url": "https://api.parcelco.example/fcp/actions/create_pickup",
+    "headers": {
+      "Authorization": "Bearer <access token from the stored connection>",
+      "FCP-Version": "2026-12-22",
+      "Content-Type": "application/json",
+      "Accept": "application/json, application/problem+json",
+      "Idempotency-Key": "\"sRDsGqV2ZxfVMLXXJqsTTJ\"",
+      "traceparent": "00-5e1d65eec00268a2eb43d46fb3f06a49-f518192e113c4447-01"
+    },
+    "body": {
+      "revision": 1,
+      "input": {
+        "billing_account_key": "bk_live_example_only",
+        "address": {
+          "line1": "Av. Insurgentes Sur 1602",
+          "city": "Ciudad de México",
+          "postal_code": "03940",
+          "state": "CDMX"
+        },
+        "contact_phone": "+525512345678",
+        "parcels": 4,
+        "ready_from": "2027-04-12T09:00:00-06:00"
+      },
+      "context": {
+        "run_id": "run_Pk7",
+        "step_id": "book_pickup",
+        "visit": 1,
+        "locale": "es-MX",
+        "timezone": "America/Mexico_City",
+        "deadline_ms": 5000,
+        "mode": "live"
+      }
+    },
+    "schema": "call-request.schema.json"
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "Content-Type": "application/problem+json",
+      "FCP-Version": "2026-12-22"
+    },
+    "body": {
+      "type": "https://flowconnectprotocol.org/problems/idempotency_mismatch",
+      "title": "Idempotency-Key was already used with a different request",
+      "status": 422,
+      "retryable": false
+    },
+    "schema": "problem.schema.json"
+  }
+}

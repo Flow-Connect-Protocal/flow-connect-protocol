@@ -1,0 +1,48 @@
+{
+  "title": "Call: negative outcome",
+  "description": "A declared negative outcome is a normal HTTP 200 result, never a 404. The host follows the account_not_found exit and does not retry.",
+  "kind": "call",
+  "manifest": "water-utility-kenya",
+  "action": "get_bill",
+  "request": {
+    "from": "host",
+    "method": "POST",
+    "url": "https://api.citywater.example/fcp/actions/get_bill",
+    "headers": {
+      "X-Api-Key": "<API key from the stored connection>",
+      "FCP-Version": "2026-12-22",
+      "Content-Type": "application/json",
+      "Accept": "application/json, application/problem+json",
+      "Idempotency-Key": "\"ZMtSwV_oZZlNLbk_99Z6ue\"",
+      "traceparent": "00-dd3e358447173a194aaaeb6fb82a4d94-34ad2238872236b3-01"
+    },
+    "body": {
+      "revision": 2,
+      "input": {
+        "account_number": "0451-99999"
+      },
+      "context": {
+        "run_id": "run_7Kx2c",
+        "step_id": "lookup_bill",
+        "visit": 1,
+        "locale": "sw-KE",
+        "timezone": "Africa/Nairobi",
+        "deadline_ms": 2500,
+        "mode": "live"
+      }
+    },
+    "schema": "call-request.schema.json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "FCP-Version": "2026-12-22"
+    },
+    "body": {
+      "outcome": "account_not_found",
+      "output": {}
+    },
+    "schema": "result.schema.json#/$defs/sync"
+  }
+}

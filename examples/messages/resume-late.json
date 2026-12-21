@@ -1,0 +1,44 @@
+{
+  "title": "Resume by push: too late",
+  "description": "A resume arrives after the wait expired and the run took the timeout exit. The host answers 410 gone; the system stops retrying and records that the result was not used.",
+  "kind": "resume",
+  "manifest": "civic-registry-india",
+  "action": "request_consent",
+  "pending_outcome": "consent_pending",
+  "request": {
+    "from": "system",
+    "method": "POST",
+    "url": "https://hooks.flowbuilder.example/fcp/resume/conn_cr04",
+    "headers": {
+      "Content-Type": "application/json",
+      "FCP-Version": "2026-12-22",
+      "webhook-id": "msg_cr_9a01",
+      "webhook-timestamp": "1807162300",
+      "webhook-signature": "v1,BomImen7uzMA8bQkEsJnNVvgTrda/3TK2cPD0qk7ohE="
+    },
+    "body": {
+      "token": "rt_Hh3kP0sYt6Wq1Ze9Rm5Ub2",
+      "operation_id": "op_cr_61aa04",
+      "outcome": "consent_granted",
+      "output": {
+        "consent_id": "CN-90f111",
+        "valid_until": "2027-04-08T11:45:00+05:30"
+      }
+    },
+    "schema": "resume-request.schema.json#/$defs/final"
+  },
+  "response": {
+    "status": 410,
+    "headers": {
+      "Content-Type": "application/problem+json",
+      "FCP-Version": "2026-12-22"
+    },
+    "body": {
+      "type": "https://flowconnectprotocol.org/problems/gone",
+      "title": "This wait has ended",
+      "status": 410,
+      "retryable": false
+    },
+    "schema": "problem.schema.json"
+  }
+}

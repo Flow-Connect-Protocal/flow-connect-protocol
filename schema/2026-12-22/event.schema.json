@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowconnectprotocol.org/schema/2026-12-22/event.schema.json",
+  "title": "FCP event (CloudEvents 1.0 profile)",
+  "description": "An event in CloudEvents 1.0 structured JSON mode (Content-Type: application/cloudevents+json). The root schema covers events in a poll page; $defs/webhook adds what a pushed delivery must carry.",
+  "type": "object",
+  "required": ["specversion", "id", "source", "type", "subject", "time", "datacontenttype", "data", "fcprevision"],
+  "propertyNames": {
+    "description": "CloudEvents attribute names: lower-case letters and digits only.",
+    "pattern": "^[a-z0-9]{1,20}$"
+  },
+  "properties": {
+    "specversion": { "const": "1.0" },
+    "id": {
+      "description": "Stable across delivery retries; unique per source. Equals the webhook-id header on pushed deliveries.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "source": {
+      "description": "Identifies the system; SHOULD be the system's base_url.",
+      "type": "string",
+      "format": "uri-reference",
+      "minLength": 1
+    },
+    "type": {
+      "description": "The trigger type.",
+      "$ref": "defs.schema.json#/$defs/reverseDnsName"
+    },
+    "subject": {
+      "description": "The string value of the payload member the trigger's subject pointer names.",
+      "type": "string",
+      "minLength": 1
+    },
+    "time": { "$ref": "defs.schema.json#/$defs/dateTime" },
+    "datacontenttype": { "const": "application/json" },
+    "dataschema": { "type": "string", "format": "uri" },
+    "data": { "type": "object" },
+    "fcprevision": {
+      "description": "Trigger revision the data conforms to.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "fcpsubscription": {
+      "description": "Id of the subscription this delivery belongs to.",
+      "type": "string",
+      "minLength": 1
+    },
+    "fcpmode": { "$ref": "defs.schema.json#/$defs/mode" },
+    "traceparent": {
+      "description": "W3C Trace Context (CloudEvents distributed tracing extension).",
+      "type": "string",
+      "pattern": "^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$"
+    },
+    "tracestate": { "type": "string" }
+  },
+  "$defs": {
+    "webhook": {
+      "description": "A pushed delivery: an event that also names its subscription.",
+      "allOf": [
+        { "$ref": "#" },
+        { "required": ["fcpsubscription"] }
+      ]
+    }
+  }
+}

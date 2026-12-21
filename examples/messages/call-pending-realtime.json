@@ -1,0 +1,67 @@
+{
+  "title": "Call: pending outcome on a real-time channel",
+  "description": "During a USSD session the host asks a registry for the resident's consent. The system cannot know the answer within the deadline, so it returns the pending outcome at once (202). The host holds the step and polls.",
+  "kind": "call",
+  "manifest": "civic-registry-india",
+  "action": "request_consent",
+  "request": {
+    "from": "host",
+    "method": "POST",
+    "url": "https://api.civic-registry.example/fcp/actions/request_consent",
+    "headers": {
+      "Authorization": "Bearer <access token from the stored connection>",
+      "FCP-Version": "2026-12-22",
+      "Content-Type": "application/json",
+      "Accept": "application/json, application/problem+json",
+      "Idempotency-Key": "\"kAdN576rf4GLg59xBUpyc4\"",
+      "traceparent": "00-b4c57372c87c69a93ef9ee349caab344-d28565147d262ffc-01",
+      "Signature-Input": "fcp=(\"@method\" \"@target-uri\" \"content-digest\" \"fcp-version\" \"idempotency-key\");created=1807160405;keyid=\"conn_cr04-k1\";alg=\"ed25519\"",
+      "Signature": "fcp=:<base64 Ed25519 signature>:",
+      "Content-Digest": "sha-256=:<base64 SHA-256 of the body>:"
+    },
+    "body": {
+      "revision": 1,
+      "input": {
+        "resident_number": "100020003004",
+        "purpose_code": "account_opening",
+        "requester_reference": "APP-7781"
+      },
+      "context": {
+        "run_id": "run_Kyc8",
+        "step_id": "consent",
+        "visit": 1,
+        "locale": "hi-IN",
+        "timezone": "Asia/Kolkata",
+        "deadline_ms": 3000,
+        "mode": "live"
+      },
+      "resume": {
+        "url": "https://hooks.flowbuilder.example/fcp/resume/conn_cr04",
+        "token": "rt_X1d9QwPz7Lk2Vb8Nn4Ca0g",
+        "expires_at": "2027-04-08T05:15:00Z"
+      }
+    },
+    "schema": "call-request.schema.json"
+  },
+  "response": {
+    "status": 202,
+    "headers": {
+      "Content-Type": "application/json",
+      "FCP-Version": "2026-12-22"
+    },
+    "body": {
+      "outcome": "consent_pending",
+      "output": {
+        "consent_request_id": "CR-5f21a9",
+        "respond_by": "2027-04-08T10:45:00+05:30"
+      },
+      "operation": {
+        "id": "op_cr_5f21a9",
+        "status_url": "https://api.civic-registry.example/fcp/operations/op_cr_5f21a9",
+        "poll_after_s": 5,
+        "expires_at": "2027-04-08T05:15:00Z"
+      }
+    },
+    "schema": "result.schema.json#/$defs/pending"
+  }
+}

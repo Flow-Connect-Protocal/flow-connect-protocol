@@ -1,0 +1,47 @@
+{
+  "title": "Trigger: an outage starts a notice flow",
+  "description": "An outage begins in area KIN-04. No run waits on that area, but a published flow starts on outage.started and tells subscribed customers in the area; it then waits for outage.restored correlated on the same area code.",
+  "kind": "event",
+  "manifest": "electricity-utility-tanzania",
+  "trigger": "example.national-power.outage.started",
+  "request": {
+    "from": "system",
+    "method": "POST",
+    "url": "https://hooks.flowbuilder.example/fcp/events/conn_np09/s_02",
+    "headers": {
+      "Content-Type": "application/cloudevents+json",
+      "FCP-Version": "2026-12-22",
+      "webhook-id": "evt_np_90311",
+      "webhook-timestamp": "1807720925",
+      "webhook-signature": "v1,JirsdPaizsVJFdouMoIxrYzCGzoidwZSZ3cjoK35fms="
+    },
+    "body": {
+      "specversion": "1.0",
+      "id": "evt_np_90311",
+      "source": "https://api.national-power.example/fcp",
+      "type": "example.national-power.outage.started",
+      "subject": "KIN-04",
+      "time": "2027-04-14T16:42:00Z",
+      "datacontenttype": "application/json",
+      "fcpsubscription": "sub_np_2",
+      "fcprevision": 1,
+      "data": {
+        "area_code": "KIN-04",
+        "at": "2027-04-14T19:42:00+03:00",
+        "affected_estimate": 3200
+      }
+    },
+    "schema": "event.schema.json#/$defs/webhook"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "result": "started",
+      "run_id": "run_Out77"
+    },
+    "schema": "event-ack.schema.json"
+  }
+}

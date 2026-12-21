@@ -1,0 +1,40 @@
+{
+  "title": "Resume by poll: still pending",
+  "description": "While underwriting continues, the status URL answers 202 with Retry-After and the same pending envelope.",
+  "kind": "operation_status",
+  "manifest": "coop-lender-brazil",
+  "action": "submit_loan_application",
+  "pending_outcome": "under_review",
+  "request": {
+    "from": "host",
+    "method": "GET",
+    "url": "https://api.coop-lender.example/fcp/operations/op_7Hq2Lm",
+    "headers": {
+      "Authorization": "Bearer <access token from the stored connection>",
+      "FCP-Version": "2026-12-22",
+      "Accept": "application/json, application/problem+json"
+    }
+  },
+  "response": {
+    "status": 202,
+    "headers": {
+      "Content-Type": "application/json",
+      "FCP-Version": "2026-12-22",
+      "Retry-After": "3600"
+    },
+    "body": {
+      "outcome": "under_review",
+      "output": {
+        "application_ref": "LN-2027-004113",
+        "decision_expected_by": "2027-04-30T20:00:00Z"
+      },
+      "operation": {
+        "id": "op_7Hq2Lm",
+        "status_url": "https://api.coop-lender.example/fcp/operations/op_7Hq2Lm",
+        "poll_after_s": 3600,
+        "expires_at": "2027-05-03T12:00:00Z"
+      }
+    },
+    "schema": "operation-status.schema.json#/$defs/pending"
+  }
+}

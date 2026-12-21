@@ -1,0 +1,67 @@
+{
+  "title": "Call: prepaid purchase waits for the mobile-money prompt (pending)",
+  "description": "The flow buys TZS 20,000.00 of electricity. The system sends a mobile-money prompt to the payer's phone and answers 202 awaiting_payment at once, well inside the USSD deadline. The final outcome will be token_issued, payment_failed or payment_expired.",
+  "kind": "call",
+  "manifest": "electricity-utility-tanzania",
+  "action": "buy_token",
+  "request": {
+    "from": "host",
+    "method": "POST",
+    "url": "https://api.national-power.example/fcp/actions/buy_token",
+    "headers": {
+      "Authorization": "Bearer <access token from the stored connection>",
+      "FCP-Version": "2026-12-22",
+      "Content-Type": "application/json",
+      "Accept": "application/json, application/problem+json",
+      "Idempotency-Key": "\"k5oD63okMAqSLLgD-gLOgJ\"",
+      "traceparent": "00-001652095b2e1eabab2e68444b7e2ebe-1d9080e83a1e0e6d-01"
+    },
+    "body": {
+      "revision": 1,
+      "input": {
+        "meter_number": "14702238815",
+        "amount": {
+          "amount_minor": 2000000,
+          "currency": "TZS"
+        },
+        "payer_phone": "+255700000123"
+      },
+      "context": {
+        "run_id": "run_Um81",
+        "step_id": "nunua_umeme",
+        "visit": 1,
+        "locale": "sw-TZ",
+        "timezone": "Africa/Dar_es_Salaam",
+        "deadline_ms": 3000,
+        "mode": "live"
+      },
+      "resume": {
+        "url": "https://hooks.flowbuilder.example/fcp/resume/conn_np09",
+        "token": "rt_Nf3kQ9zLw2Xb7cVt1MpRsA",
+        "expires_at": "2027-04-14T18:20:00Z"
+      }
+    },
+    "schema": "call-request.schema.json"
+  },
+  "response": {
+    "status": 202,
+    "headers": {
+      "Content-Type": "application/json",
+      "FCP-Version": "2026-12-22"
+    },
+    "body": {
+      "outcome": "awaiting_payment",
+      "output": {
+        "payment_ref": "PAY-7Q2M41",
+        "prompt_expires_at": "2027-04-14T21:12:00+03:00"
+      },
+      "operation": {
+        "id": "op_pay_7Q2M41",
+        "status_url": "https://api.national-power.example/fcp/operations/op_pay_7Q2M41",
+        "poll_after_s": 10,
+        "expires_at": "2027-04-14T18:20:00Z"
+      }
+    },
+    "schema": "result.schema.json#/$defs/pending"
+  }
+}

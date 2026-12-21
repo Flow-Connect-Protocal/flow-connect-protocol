@@ -1,0 +1,51 @@
+{
+  "title": "Call: technical problem (unavailable)",
+  "description": "Technical problems use HTTP error statuses and RFC 9457 problem details from the closed FCP list. unavailable is retryable; the host waits for Retry-After and retries with the same Idempotency-Key, within the deadline.",
+  "kind": "call",
+  "manifest": "water-utility-kenya",
+  "action": "get_bill",
+  "request": {
+    "from": "host",
+    "method": "POST",
+    "url": "https://api.citywater.example/fcp/actions/get_bill",
+    "headers": {
+      "X-Api-Key": "<API key from the stored connection>",
+      "FCP-Version": "2026-12-22",
+      "Content-Type": "application/json",
+      "Accept": "application/json, application/problem+json",
+      "Idempotency-Key": "\"ict-uRavRkc21dmQu8Jp0x\"",
+      "traceparent": "00-e9ed469c15657f686bb42623b3fad89b-06677f594e577e6d-01"
+    },
+    "body": {
+      "revision": 2,
+      "input": {
+        "account_number": "0451-22871"
+      },
+      "context": {
+        "run_id": "run_7Kx2d",
+        "step_id": "lookup_bill",
+        "visit": 1,
+        "locale": "sw-KE",
+        "timezone": "Africa/Nairobi",
+        "deadline_ms": 2500,
+        "mode": "live"
+      }
+    },
+    "schema": "call-request.schema.json"
+  },
+  "response": {
+    "status": 503,
+    "headers": {
+      "Content-Type": "application/problem+json",
+      "FCP-Version": "2026-12-22",
+      "Retry-After": "2"
+    },
+    "body": {
+      "type": "https://flowconnectprotocol.org/problems/unavailable",
+      "title": "Billing database is in maintenance",
+      "status": 503,
+      "retryable": true
+    },
+    "schema": "problem.schema.json"
+  }
+}

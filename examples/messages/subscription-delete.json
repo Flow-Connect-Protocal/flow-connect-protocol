@@ -1,0 +1,20 @@
+{
+  "title": "Trigger: unsubscribe",
+  "description": "When no published flow uses the trigger any more, the host deletes the subscription.",
+  "kind": "unsubscribe",
+  "manifest": "parcel-carrier-mexico",
+  "trigger": "example.parcelco.shipment.status_changed",
+  "request": {
+    "from": "host",
+    "method": "DELETE",
+    "url": "https://api.parcelco.example/fcp/subscriptions/sub_4Nf0",
+    "headers": {
+      "Authorization": "Bearer <access token from the stored connection>",
+      "FCP-Version": "2026-12-22"
+    }
+  },
+  "response": {
+    "status": 204,
+    "headers": {}
+  }
+}

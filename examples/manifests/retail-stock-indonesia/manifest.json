@@ -1,0 +1,192 @@
+{
+  "fcp": "2026-12-22",
+  "system": {
+    "id": "example.toko-nusantara",
+    "name": { "id": "Toko Nusantara: Stok dan Reservasi", "en": "Toko Nusantara Stock and Reservations" },
+    "description": {
+      "id": "Ketersediaan stok per toko dan reservasi barang untuk diambil di toko.",
+      "en": "Per-store stock availability and click-and-collect reservations."
+    },
+    "docs_url": "https://toko-nusantara.example/pengembang"
+  },
+  "base_url": "https://api.toko-nusantara.example/fcp",
+  "languages": ["id", "en"],
+  "capabilities": ["core", "triggers", "options", "conversational", "test_mode"],
+  "auth": [
+    { "type": "api_key", "in": "header", "name": "Authorization", "prefix": "Bearer ", "setup_url": "https://toko-nusantara.example/pengembang/kunci" },
+    { "type": "none", "title": { "id": "Mode uji tanpa kunci", "en": "Test mode without a key" } }
+  ],
+  "connection_test": "whoami",
+  "actions": [
+    {
+      "id": "whoami",
+      "revision": 1,
+      "title": { "id": "Periksa koneksi", "en": "Check connection" },
+      "effects": ["reads"],
+      "latency": "instant",
+      "input": { "type": "object", "properties": {}, "additionalProperties": false },
+      "outcomes": [
+        {
+          "name": "connected",
+          "class": "success",
+          "title": { "id": "Terhubung", "en": "Connected" },
+          "output": {
+            "type": "object",
+            "required": ["merchant_name", "store_count"],
+            "properties": { "merchant_name": { "type": "string" }, "store_count": { "type": "integer", "minimum": 0 } }
+          }
+        }
+      ],
+      "examples": [
+        { "input": {}, "outcome": "connected", "output": { "merchant_name": "Toko Nusantara", "store_count": 38 } }
+      ]
+    },
+    {
+      "id": "check_availability",
+      "revision": 1,
+      "title": { "id": "Cek ketersediaan", "en": "Check availability" },
+      "description": {
+        "id": "Memeriksa toko-toko yang dipilih, berurutan, dan mengembalikan toko pertama yang punya stok cukup.",
+        "en": "Checks the chosen stores in order and returns the first one with enough stock."
+      },
+      "effects": ["reads"],
+      "latency": "instant",
+      "input": {
+        "type": "object",
+        "required": ["sku", "stores"],
+        "properties": {
+          "sku": { "type": "string", "title": "Product", "x-fcp-options": { "searchable": true } },
+          "stores": {
+            "type": "array",
+            "title": "Stores, in order of preference",
+            "minItems": 1,
+            "maxItems": 5,
+            "uniqueItems": true,
+            "items": { "type": "string" },
+            "x-fcp-options": { "searchable": true }
+          },
+          "quantity": { "type": "integer", "title": "Quantity", "minimum": 1, "default": 1 }
+        },
+        "additionalProperties": false
+      },
+      "outcomes": [
+        {
+          "name": "available_at",
+          "class": "success",
+          "per_item_of": "/stores",
+          "title": { "id": "Tersedia di toko", "en": "Available at store" },
+          "output": {
+            "type": "object",
+            "required": ["store_id", "quantity_available", "price"],
+            "properties": {
+              "store_id": { "type": "string" },
+              "quantity_available": { "type": "integer", "minimum": 1 },
+              "price": { "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/money" }
+            }
+          }
+        },
+        {
+          "name": "out_of_stock",
+          "class": "negative",
+          "title": { "id": "Stok habis", "en": "Out of stock" },
+          "output": {
+            "type": "object",
+            "properties": { "restock_expected_on": { "type": "string", "format": "date" } }
+          }
+        }
+      ],
+      "examples": [
+        {
+          "input": { "sku": "SKU-RICE-5KG", "stores": ["jkt-kemang", "jkt-senayan"], "quantity": 2 },
+          "outcome": "available_at",
+          "item": "jkt-senayan",
+          "output": { "store_id": "jkt-senayan", "quantity_available": 14, "price": { "amount_minor": 7850000, "currency": "IDR" } }
+        },
+        {
+          "input": { "sku": "SKU-RICECOOKER-18", "stores": ["bdg-dago"] },
+          "outcome": "out_of_stock",
+          "output": { "restock_expected_on": "2027-04-20" }
+        }
+      ]
+    },
+    {
+      "id": "reserve_item",
+      "revision": 1,
+      "title": { "id": "Reservasi barang (lama)", "en": "Reserve an item (old)" },
+      "deprecated": true,
+      "sunset": "2028-06-30",
+      "replaced_by": { "id": "reserve_item", "revision": 2 },
+      "effects": ["writes"],
+      "latency": "instant",
+      "input": {
+        "type": "object",
+        "required": ["sku", "store_id"],
+        "properties": {
+          "sku": { "type": "string", "title": "Product" },
+          "store_id": { "type": "string", "title": "Store" }
+        },
+        "additionalProperties": false
+      },
+      "outcomes": [
+        {
+          "name": "reserved",
+          "class": "success",
+          "title": { "id": "Berhasil direservasi", "en": "Reserved" },
+          "output": {
+            "type": "object",
+            "required": ["reservation_id"],
+            "properties": { "reservation_id": { "type": "string" } }
+          }
+        },
+        {
+          "name": "insufficient_stock",
+          "class": "negative",
+          "title": { "id": "Stok tidak cukup", "en": "Not enough stock" },
+          "output": { "type": "object", "properties": {} }
+        }
+      ],
+      "examples": [
+        { "input": { "sku": "SKU-RICE-5KG", "store_id": "jkt-senayan" }, "outcome": "reserved", "output": { "reservation_id": "RSV-1-55021" } },
+        { "input": { "sku": "SKU-RICE-5KG", "store_id": "jkt-kemang" }, "outcome": "insufficient_stock", "output": {} }
+      ]
+    },
+    {
+      "id": "reserve_item",
+      "revision": 2,
+      "title": { "id": "Reservasi barang", "en": "Reserve an item" },
+      "effects": ["writes"],
+      "latency": "instant",
+      "href": "https://api.toko-nusantara.example/fcp/manifest/actions/reserve_item/2"
+    }
+  ],
+  "triggers": [
+    {
+      "type": "example.toko-nusantara.stock.back_in_stock",
+      "revision": 1,
+      "title": { "id": "Barang tersedia kembali", "en": "Back in stock" },
+      "payload": {
+        "type": "object",
+        "required": ["sku", "store_id", "quantity_available", "price"],
+        "properties": {
+          "sku": { "type": "string" },
+          "store_id": { "type": "string" },
+          "quantity_available": { "type": "integer", "minimum": 1 },
+          "price": { "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/money" }
+        }
+      },
+      "filter": {
+        "type": "object",
+        "properties": {
+          "store_ids": { "type": "array", "title": "Stores", "items": { "type": "string" }, "uniqueItems": true, "x-fcp-options": { "searchable": true } }
+        },
+        "additionalProperties": false
+      },
+      "subject": "/sku",
+      "correlation": ["/sku", "/store_id"],
+      "delivery": ["webhook", "poll"],
+      "examples": [
+        { "sku": "SKU-RICECOOKER-18", "store_id": "bdg-dago", "quantity_available": 6, "price": { "amount_minor": 45900000, "currency": "IDR" } }
+      ]
+    }
+  ]
+}

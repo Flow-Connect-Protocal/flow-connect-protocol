@@ -1,0 +1,346 @@
+{
+  "fcp": "2026-12-22",
+  "system": {
+    "id": "example.lakeside-clinic",
+    "name": { "en": "Lakeside Clinic Scheduling", "cy": "Amserlennu Clinig Glan y Llyn" },
+    "description": {
+      "en": "Appointments for physiotherapy, nursing and GP services at Lakeside Clinic.",
+      "cy": "Apwyntiadau ffisiotherapi, nyrsio a meddyg teulu yng Nghlinig Glan y Llyn."
+    },
+    "docs_url": "https://lakeside-clinic.example/developers",
+    "privacy_url": "https://lakeside-clinic.example/privacy",
+    "support": { "email": "integrations@lakeside-clinic.example" }
+  },
+  "base_url": "https://api.lakeside-clinic.example/fcp",
+  "languages": ["en", "cy"],
+  "capabilities": ["core", "triggers", "options", "conversational", "test_mode"],
+  "auth": [
+    {
+      "type": "oauth2_client_credentials",
+      "token_url": "https://api.lakeside-clinic.example/oauth/token",
+      "scopes": ["appointments.read", "appointments.write"],
+      "setup_url": "https://lakeside-clinic.example/developers/credentials"
+    },
+    {
+      "type": "api_key",
+      "in": "header",
+      "name": "Authorization",
+      "prefix": "Bearer ",
+      "setup_url": "https://lakeside-clinic.example/developers/credentials"
+    }
+  ],
+  "connection_test": "whoami",
+  "actions": [
+    {
+      "id": "whoami",
+      "revision": 1,
+      "title": { "en": "Check connection", "cy": "Gwirio'r cysylltiad" },
+      "effects": ["reads"],
+      "latency": "instant",
+      "input": { "type": "object", "properties": {}, "additionalProperties": false },
+      "outcomes": [
+        {
+          "name": "connected",
+          "class": "success",
+          "title": { "en": "Connected", "cy": "Wedi cysylltu" },
+          "output": {
+            "type": "object",
+            "required": ["account_name"],
+            "properties": {
+              "account_name": { "type": "string" },
+              "site_count": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
+      ],
+      "examples": [
+        { "input": {}, "outcome": "connected", "output": { "account_name": "Lakeside Clinic, Riverside site", "site_count": 2 } }
+      ]
+    },
+    {
+      "id": "find_slots",
+      "revision": 2,
+      "title": { "en": "Find free appointment times", "cy": "Dod o hyd i amseroedd rhydd" },
+      "description": {
+        "en": "Lists the next free appointment times for a service, earliest first.",
+        "cy": "Rhestru'r amseroedd rhydd nesaf ar gyfer gwasanaeth, y cynharaf yn gyntaf."
+      },
+      "effects": ["reads"],
+      "latency": "interactive",
+      "input": {
+        "type": "object",
+        "required": ["service_id", "earliest"],
+        "properties": {
+          "service_id": { "type": "string", "title": "Service", "x-fcp-options": { "searchable": true } },
+          "clinician_id": { "type": "string", "title": "Clinician", "x-fcp-options": { "depends_on": ["/service_id"] } },
+          "earliest": { "type": "string", "format": "date", "title": "Earliest date" },
+          "max_results": { "type": "integer", "title": "Maximum results", "minimum": 1, "maximum": 10, "default": 5 }
+        },
+        "additionalProperties": false
+      },
+      "context": [
+        {
+          "field": "channel",
+          "purpose": {
+            "en": "Shorter time labels are returned for SMS, USSD and voice.",
+            "cy": "Mae labeli amser byrrach yn cael eu dychwelyd ar gyfer SMS, USSD a llais."
+          }
+        }
+      ],
+      "outcomes": [
+        {
+          "name": "slots_found",
+          "class": "success",
+          "title": { "en": "Free times found", "cy": "Amseroedd rhydd ar gael" },
+          "output": {
+            "type": "object",
+            "required": ["choices", "first_starts_at"],
+            "properties": {
+              "choices": {
+                "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/choices",
+                "minItems": 1,
+                "maxItems": 10
+              },
+              "first_starts_at": { "type": "string", "format": "date-time" }
+            }
+          }
+        },
+        {
+          "name": "no_slots",
+          "class": "negative",
+          "title": { "en": "No free times", "cy": "Dim amseroedd rhydd" },
+          "output": {
+            "type": "object",
+            "properties": {
+              "next_available_on": { "type": "string", "format": "date" }
+            }
+          }
+        }
+      ],
+      "examples": [
+        {
+          "input": { "service_id": "physio", "earliest": "2027-04-06" },
+          "outcome": "slots_found",
+          "output": {
+            "choices": [
+              { "id": "s_0915", "title": "Tue 6 Apr 09:15", "description": "Physiotherapy with Dr Okafor" },
+              { "id": "s_1030", "title": "Tue 6 Apr 10:30", "description": "Physiotherapy with Dr Okafor" }
+            ],
+            "first_starts_at": "2027-04-06T09:15:00+01:00"
+          }
+        },
+        {
+          "input": { "service_id": "nurse_bloods", "earliest": "2027-04-06" },
+          "outcome": "no_slots",
+          "output": { "next_available_on": "2027-04-19" }
+        }
+      ]
+    },
+    {
+      "id": "book_appointment",
+      "revision": 3,
+      "title": { "en": "Book an appointment", "cy": "Archebu apwyntiad" },
+      "effects": ["writes", "notifies_person"],
+      "latency": "interactive",
+      "input": {
+        "type": "object",
+        "required": ["patient_phone", "service_id", "slot_id"],
+        "properties": {
+          "patient_phone": { "type": "string", "format": "e164", "title": "Patient phone", "x-fcp-sensitive": "last4" },
+          "service_id": { "type": "string", "title": "Service", "x-fcp-options": { "searchable": true } },
+          "slot_id": { "type": "string", "title": "Time slot", "x-fcp-short-title": { "en": "Time", "cy": "Amser" } },
+          "reason": { "type": "string", "title": "Reason for visit", "maxLength": 280, "x-fcp-sensitive": "redact" }
+        },
+        "additionalProperties": false
+      },
+      "context": [
+        {
+          "field": "contact.ref",
+          "purpose": {
+            "en": "Links repeat bookings from the same conversation without sharing the patient's identity.",
+            "cy": "Cysylltu archebion o'r un sgwrs heb rannu pwy yw'r claf."
+          }
+        }
+      ],
+      "outcomes": [
+        {
+          "name": "booked",
+          "class": "success",
+          "title": { "en": "Booked", "cy": "Wedi archebu" },
+          "output": {
+            "type": "object",
+            "required": ["appointment_id", "starts_at"],
+            "properties": {
+              "appointment_id": { "type": "string" },
+              "starts_at": { "type": "string", "format": "date-time" },
+              "clinician": { "type": "string" }
+            }
+          }
+        },
+        {
+          "name": "slot_taken",
+          "class": "negative",
+          "title": { "en": "Slot no longer free", "cy": "Nid yw'r amser ar gael mwyach" },
+          "output": {
+            "type": "object",
+            "required": ["alternatives"],
+            "properties": {
+              "alternatives": {
+                "type": "array",
+                "maxItems": 3,
+                "items": {
+                  "type": "object",
+                  "required": ["slot_id", "starts_at"],
+                  "properties": {
+                    "slot_id": { "type": "string" },
+                    "starts_at": { "type": "string", "format": "date-time" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "not_registered",
+          "class": "negative",
+          "optional": true,
+          "title": { "en": "Patient not registered", "cy": "Claf heb gofrestru" },
+          "output": {
+            "type": "object",
+            "properties": {
+              "registration_url": { "type": "string", "format": "uri" }
+            }
+          }
+        }
+      ],
+      "examples": [
+        {
+          "input": { "patient_phone": "+441632960123", "service_id": "physio", "slot_id": "s_0915" },
+          "outcome": "booked",
+          "output": { "appointment_id": "A-20931", "starts_at": "2027-04-06T09:15:00+01:00", "clinician": "Dr Okafor" }
+        },
+        {
+          "input": { "patient_phone": "+441632960123", "service_id": "physio", "slot_id": "s_0900" },
+          "outcome": "slot_taken",
+          "output": { "alternatives": [{ "slot_id": "s_1030", "starts_at": "2027-04-06T10:30:00+01:00" }] }
+        },
+        {
+          "input": { "patient_phone": "+441632960999", "service_id": "physio", "slot_id": "s_0915" },
+          "outcome": "not_registered",
+          "output": { "registration_url": "https://lakeside-clinic.example/register" }
+        }
+      ]
+    },
+    {
+      "id": "cancel_appointment",
+      "revision": 1,
+      "title": { "en": "Cancel an appointment", "cy": "Canslo apwyntiad" },
+      "effects": ["writes", "notifies_person"],
+      "latency": "interactive",
+      "input": {
+        "type": "object",
+        "required": ["appointment_id"],
+        "properties": {
+          "appointment_id": { "type": "string", "title": "Appointment" },
+          "reason_code": {
+            "type": "string",
+            "title": "Reason",
+            "oneOf": [
+              { "const": "patient_request", "title": "Patient asked to cancel" },
+              { "const": "feeling_better", "title": "Patient feels better" },
+              { "const": "other", "title": "Other" }
+            ],
+            "default": "patient_request"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outcomes": [
+        {
+          "name": "cancelled",
+          "class": "success",
+          "title": { "en": "Cancelled", "cy": "Wedi canslo" },
+          "output": {
+            "type": "object",
+            "required": ["appointment_id"],
+            "properties": { "appointment_id": { "type": "string" } }
+          }
+        },
+        {
+          "name": "not_found",
+          "class": "negative",
+          "title": { "en": "Appointment not found", "cy": "Heb ddod o hyd i'r apwyntiad" },
+          "output": { "type": "object", "properties": {} }
+        },
+        {
+          "name": "too_late",
+          "class": "negative",
+          "title": { "en": "Too late to cancel free of charge", "cy": "Rhy hwyr i ganslo am ddim" },
+          "output": {
+            "type": "object",
+            "required": ["cancellation_fee"],
+            "properties": {
+              "cancellation_fee": { "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/money" },
+              "starts_at": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      ],
+      "examples": [
+        {
+          "input": { "appointment_id": "A-20931" },
+          "outcome": "cancelled",
+          "output": { "appointment_id": "A-20931" }
+        },
+        {
+          "input": { "appointment_id": "A-00000" },
+          "outcome": "not_found",
+          "output": {}
+        },
+        {
+          "input": { "appointment_id": "A-20877", "reason_code": "feeling_better" },
+          "outcome": "too_late",
+          "output": { "cancellation_fee": { "amount_minor": 2500, "currency": "GBP" }, "starts_at": "2027-04-05T14:00:00+01:00" }
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "type": "example.lakeside-clinic.appointment.cancelled_by_clinic",
+      "revision": 1,
+      "title": { "en": "Clinic cancelled an appointment", "cy": "Y clinig wedi canslo apwyntiad" },
+      "payload": {
+        "type": "object",
+        "required": ["appointment_id", "starts_at", "service_id", "reason_code"],
+        "properties": {
+          "appointment_id": { "type": "string" },
+          "starts_at": { "type": "string", "format": "date-time" },
+          "service_id": { "type": "string" },
+          "reason_code": { "enum": ["clinician_unavailable", "facility_closed", "other"] },
+          "patient_phone": { "type": "string", "format": "e164", "x-fcp-sensitive": "last4" }
+        }
+      },
+      "filter": {
+        "type": "object",
+        "properties": {
+          "service_ids": { "type": "array", "title": "Only these services", "items": { "type": "string" }, "uniqueItems": true }
+        },
+        "additionalProperties": false
+      },
+      "subject": "/appointment_id",
+      "correlation": ["/appointment_id"],
+      "delivery": ["webhook"],
+      "profiles": { "conversational": { "contact": { "phone": "/patient_phone" } } },
+      "examples": [
+        {
+          "appointment_id": "A-20931",
+          "starts_at": "2027-04-06T09:15:00+01:00",
+          "service_id": "physio",
+          "reason_code": "clinician_unavailable",
+          "patient_phone": "+441632960123"
+        }
+      ]
+    }
+  ]
+}

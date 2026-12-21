@@ -1,0 +1,340 @@
+{
+  "fcp": "2026-12-22",
+  "system": {
+    "id": "example.parcelco",
+    "name": { "es-MX": "ParcelCo México", "en": "ParcelCo Mexico" },
+    "description": {
+      "es-MX": "Rastreo, reprogramación de entregas y recolecciones de paquetería nacional.",
+      "en": "Tracking, delivery rescheduling and pickups for domestic parcels."
+    },
+    "docs_url": "https://parcelco.example/desarrolladores",
+    "support": { "url": "https://parcelco.example/soporte" }
+  },
+  "base_url": "https://api.parcelco.example/fcp",
+  "languages": ["es-MX", "en"],
+  "capabilities": ["core", "triggers", "options", "conversational"],
+  "auth": [
+    { "type": "api_key", "in": "header", "name": "Authorization", "prefix": "Bearer ", "setup_url": "https://parcelco.example/desarrolladores/llaves" }
+  ],
+  "connection_test": "whoami",
+  "actions": [
+    {
+      "id": "whoami",
+      "revision": 1,
+      "title": { "es-MX": "Verificar conexión", "en": "Check connection" },
+      "effects": ["reads"],
+      "latency": "instant",
+      "input": { "type": "object", "properties": {}, "additionalProperties": false },
+      "outcomes": [
+        {
+          "name": "connected",
+          "class": "success",
+          "title": { "es-MX": "Conectado", "en": "Connected" },
+          "output": {
+            "type": "object",
+            "required": ["account_name"],
+            "properties": { "account_name": { "type": "string" }, "account_number": { "type": "string" } }
+          }
+        }
+      ],
+      "examples": [
+        { "input": {}, "outcome": "connected", "output": { "account_name": "Tienda Lupita", "account_number": "PC-401122" } }
+      ]
+    },
+    {
+      "id": "track_shipment",
+      "revision": 2,
+      "title": { "es-MX": "Rastrear envío", "en": "Track a shipment" },
+      "effects": ["reads"],
+      "latency": "instant",
+      "input": {
+        "type": "object",
+        "required": ["tracking_number"],
+        "properties": {
+          "tracking_number": { "type": "string", "title": "Tracking number", "pattern": "^MX-[0-9]{5}-[A-Z]{2}$", "x-fcp-short-title": { "es-MX": "Guía", "en": "Tracking no." } }
+        },
+        "additionalProperties": false
+      },
+      "outcomes": [
+        {
+          "name": "in_transit",
+          "class": "success",
+          "title": { "es-MX": "En tránsito", "en": "In transit" },
+          "output": {
+            "type": "object",
+            "required": ["estimated_delivery_on"],
+            "properties": {
+              "estimated_delivery_on": { "type": "string", "format": "date" },
+              "last_location": { "type": "string" }
+            }
+          }
+        },
+        {
+          "name": "out_for_delivery",
+          "class": "success",
+          "title": { "es-MX": "En reparto", "en": "Out for delivery" },
+          "output": {
+            "type": "object",
+            "required": ["window_start", "window_end"],
+            "properties": {
+              "window_start": { "type": "string", "format": "date-time" },
+              "window_end": { "type": "string", "format": "date-time" }
+            }
+          }
+        },
+        {
+          "name": "delivered",
+          "class": "success",
+          "title": { "es-MX": "Entregado", "en": "Delivered" },
+          "output": {
+            "type": "object",
+            "required": ["delivered_at"],
+            "properties": {
+              "delivered_at": { "type": "string", "format": "date-time" },
+              "received_by": { "type": "string", "x-fcp-sensitive": "redact" }
+            }
+          }
+        },
+        {
+          "name": "delivery_failed",
+          "class": "negative",
+          "title": { "es-MX": "Entrega fallida", "en": "Delivery attempt failed" },
+          "output": {
+            "type": "object",
+            "required": ["reason_code"],
+            "properties": {
+              "reason_code": { "enum": ["nobody_home", "address_incomplete", "refused", "access_restricted"] },
+              "next_attempt_on": { "type": "string", "format": "date" }
+            }
+          }
+        },
+        {
+          "name": "not_found",
+          "class": "negative",
+          "title": { "es-MX": "Guía no encontrada", "en": "Tracking number not found" },
+          "output": { "type": "object", "properties": {} }
+        }
+      ],
+      "examples": [
+        { "input": { "tracking_number": "MX-88412-PL" }, "outcome": "in_transit", "output": { "estimated_delivery_on": "2027-04-12", "last_location": "Querétaro hub" } },
+        { "input": { "tracking_number": "MX-88413-PL" }, "outcome": "out_for_delivery", "output": { "window_start": "2027-04-12T10:00:00-06:00", "window_end": "2027-04-12T14:00:00-06:00" } },
+        { "input": { "tracking_number": "MX-88414-PL" }, "outcome": "delivered", "output": { "delivered_at": "2027-04-11T12:31:00-06:00", "received_by": "M. Hernández" } },
+        { "input": { "tracking_number": "MX-88415-PL" }, "outcome": "delivery_failed", "output": { "reason_code": "nobody_home", "next_attempt_on": "2027-04-12" } },
+        { "input": { "tracking_number": "MX-00000-ZZ" }, "outcome": "not_found", "output": {} }
+      ]
+    },
+    {
+      "id": "reschedule_delivery",
+      "revision": 1,
+      "title": { "es-MX": "Reprogramar entrega", "en": "Reschedule a delivery" },
+      "effects": ["writes", "notifies_person"],
+      "latency": "interactive",
+      "input": {
+        "type": "object",
+        "required": ["tracking_number", "new_date"],
+        "properties": {
+          "tracking_number": { "type": "string", "title": "Tracking number", "pattern": "^MX-[0-9]{5}-[A-Z]{2}$" },
+          "new_date": { "type": "string", "format": "date", "title": "New delivery date", "x-fcp-options": { "depends_on": ["/tracking_number"] } }
+        },
+        "additionalProperties": false
+      },
+      "outcomes": [
+        {
+          "name": "rescheduled",
+          "class": "success",
+          "title": { "es-MX": "Reprogramada", "en": "Rescheduled" },
+          "output": {
+            "type": "object",
+            "required": ["delivery_on"],
+            "properties": { "delivery_on": { "type": "string", "format": "date" } }
+          }
+        },
+        {
+          "name": "date_unavailable",
+          "class": "negative",
+          "title": { "es-MX": "Fecha no disponible", "en": "Date not available" },
+          "output": {
+            "type": "object",
+            "required": ["choices"],
+            "properties": {
+              "choices": { "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/choices", "maxItems": 3 }
+            }
+          }
+        },
+        {
+          "name": "not_reschedulable",
+          "class": "negative",
+          "title": { "es-MX": "No se puede reprogramar", "en": "Cannot be rescheduled" },
+          "output": {
+            "type": "object",
+            "required": ["reason_code"],
+            "properties": { "reason_code": { "enum": ["already_delivered", "returned_to_sender", "attempt_limit_reached"] } }
+          }
+        }
+      ],
+      "examples": [
+        { "input": { "tracking_number": "MX-88412-PL", "new_date": "2027-04-14" }, "outcome": "rescheduled", "output": { "delivery_on": "2027-04-14" } },
+        {
+          "input": { "tracking_number": "MX-88412-PL", "new_date": "2027-04-13" },
+          "outcome": "date_unavailable",
+          "output": { "choices": [ { "id": "2027-04-14", "title": "mié 14 abr" }, { "id": "2027-04-15", "title": "jue 15 abr" } ] }
+        },
+        { "input": { "tracking_number": "MX-88414-PL", "new_date": "2027-04-14" }, "outcome": "not_reschedulable", "output": { "reason_code": "already_delivered" } }
+      ]
+    },
+    {
+      "id": "create_pickup",
+      "revision": 1,
+      "title": { "es-MX": "Solicitar recolección", "en": "Book a pickup" },
+      "effects": ["writes", "money"],
+      "latency": "interactive",
+      "input": {
+        "type": "object",
+        "required": ["billing_account_key", "address", "contact_phone", "parcels", "ready_from"],
+        "properties": {
+          "billing_account_key": {
+            "type": "string",
+            "title": "Billing sub-account key",
+            "description": "Key of the billing sub-account to charge, from the ParcelCo portal.",
+            "x-fcp-secret": true,
+            "x-fcp-static": true
+          },
+          "address": {
+            "type": "object",
+            "title": "Pickup address",
+            "required": ["line1", "city", "postal_code", "state"],
+            "properties": {
+              "line1": { "type": "string", "title": "Street and number", "maxLength": 120 },
+              "city": { "type": "string", "title": "City" },
+              "postal_code": { "type": "string", "title": "Postal code", "pattern": "^[0-9]{5}$" },
+              "state": { "type": "string", "title": "State" }
+            },
+            "additionalProperties": false
+          },
+          "contact_phone": { "type": "string", "format": "e164", "title": "Contact phone", "x-fcp-sensitive": "last4" },
+          "parcels": { "type": "integer", "title": "Number of parcels", "minimum": 1, "maximum": 50 },
+          "ready_from": { "type": "string", "format": "date-time", "title": "Ready from" }
+        },
+        "additionalProperties": false
+      },
+      "outcomes": [
+        {
+          "name": "scheduled",
+          "class": "success",
+          "title": { "es-MX": "Recolección programada", "en": "Pickup booked" },
+          "output": {
+            "type": "object",
+            "required": ["pickup_id", "window_start", "window_end", "price"],
+            "properties": {
+              "pickup_id": { "type": "string" },
+              "window_start": { "type": "string", "format": "date-time" },
+              "window_end": { "type": "string", "format": "date-time" },
+              "price": { "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/money" }
+            }
+          }
+        },
+        {
+          "name": "outside_coverage",
+          "class": "negative",
+          "title": { "es-MX": "Fuera de cobertura", "en": "Outside coverage area" },
+          "output": {
+            "type": "object",
+            "properties": { "nearest_branch": { "type": "string" } }
+          }
+        },
+        {
+          "name": "no_capacity",
+          "class": "negative",
+          "title": { "es-MX": "Sin capacidad", "en": "No capacity" },
+          "output": {
+            "type": "object",
+            "required": ["next_available_on"],
+            "properties": { "next_available_on": { "type": "string", "format": "date" } }
+          }
+        }
+      ],
+      "examples": [
+        {
+          "input": {
+            "billing_account_key": "bk_test_7Qe2",
+            "address": { "line1": "Av. Insurgentes Sur 1602", "city": "Ciudad de México", "postal_code": "03940", "state": "CDMX" },
+            "contact_phone": "+525512345678",
+            "parcels": 3,
+            "ready_from": "2027-04-12T09:00:00-06:00"
+          },
+          "outcome": "scheduled",
+          "output": { "pickup_id": "PK-30092", "window_start": "2027-04-12T11:00:00-06:00", "window_end": "2027-04-12T15:00:00-06:00", "price": { "amount_minor": 8900, "currency": "MXN" } }
+        },
+        {
+          "input": {
+            "billing_account_key": "bk_test_7Qe2",
+            "address": { "line1": "Camino a la Presa 12", "city": "San Felipe", "postal_code": "37600", "state": "Guanajuato" },
+            "contact_phone": "+525512345678",
+            "parcels": 1,
+            "ready_from": "2027-04-12T09:00:00-06:00"
+          },
+          "outcome": "outside_coverage",
+          "output": { "nearest_branch": "Dolores Hidalgo" }
+        },
+        {
+          "input": {
+            "billing_account_key": "bk_test_7Qe2",
+            "address": { "line1": "Av. Insurgentes Sur 1602", "city": "Ciudad de México", "postal_code": "03940", "state": "CDMX" },
+            "contact_phone": "+525512345678",
+            "parcels": 40,
+            "ready_from": "2027-04-12T09:00:00-06:00"
+          },
+          "outcome": "no_capacity",
+          "output": { "next_available_on": "2027-04-13" }
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "type": "example.parcelco.shipment.status_changed",
+      "revision": 2,
+      "title": { "es-MX": "Cambio de estado del envío", "en": "Shipment status changed" },
+      "description": {
+        "es-MX": "Cada evento lleva el estado completo actual del envío, no solo el cambio.",
+        "en": "Every event carries the shipment's full current state, not only the change."
+      },
+      "payload": {
+        "type": "object",
+        "required": ["tracking_number", "status"],
+        "properties": {
+          "tracking_number": { "type": "string" },
+          "order_ref": { "type": "string" },
+          "status": { "enum": ["picked_up", "in_transit", "out_for_delivery", "delivered", "failed_attempt", "returned"] },
+          "next_attempt_on": { "type": "string", "format": "date" },
+          "recipient_phone": { "type": "string", "format": "e164", "x-fcp-sensitive": "last4" }
+        }
+      },
+      "filter": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "array",
+            "title": "Only these statuses",
+            "uniqueItems": true,
+            "items": { "enum": ["picked_up", "in_transit", "out_for_delivery", "delivered", "failed_attempt", "returned"] }
+          }
+        },
+        "additionalProperties": false
+      },
+      "subject": "/tracking_number",
+      "correlation": ["/tracking_number", "/order_ref"],
+      "delivery": ["webhook", "poll"],
+      "profiles": { "conversational": { "contact": { "phone": "/recipient_phone" } } },
+      "examples": [
+        {
+          "tracking_number": "MX-88412-PL",
+          "order_ref": "SO-55120",
+          "status": "failed_attempt",
+          "next_attempt_on": "2027-04-12",
+          "recipient_phone": "+525512345678"
+        }
+      ]
+    }
+  ]
+}

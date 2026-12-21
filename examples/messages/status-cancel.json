@@ -1,0 +1,20 @@
+{
+  "title": "Cancel a pending operation",
+  "description": "The caller hung up, so the run moved on. The host cancels the operation; the system stops asking the resident and will send no resume.",
+  "kind": "operation_cancel",
+  "manifest": "civic-registry-india",
+  "action": "request_consent",
+  "request": {
+    "from": "host",
+    "method": "DELETE",
+    "url": "https://api.civic-registry.example/fcp/operations/op_cr_77b0e2",
+    "headers": {
+      "Authorization": "Bearer <access token from the stored connection>",
+      "FCP-Version": "2026-12-22"
+    }
+  },
+  "response": {
+    "status": 204,
+    "headers": {}
+  }
+}

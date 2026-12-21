@@ -1,0 +1,54 @@
+{
+  "title": "Call: technical problem (unknown_revision)",
+  "description": "On 1 July 2028, after the sunset date of reserve_item revision 1 (2028-06-30), a flow still pinned to it calls the system. The problem lists the revisions still served so the host can tell the author what to upgrade to. Hosts normally catch this earlier: once the revision disappears from the manifest they block publishing and warn the author.",
+  "kind": "call",
+  "manifest": "retail-stock-indonesia",
+  "action": "reserve_item",
+  "request": {
+    "from": "host",
+    "method": "POST",
+    "url": "https://api.toko-nusantara.example/fcp/actions/reserve_item",
+    "headers": {
+      "Authorization": "Bearer <access token from the stored connection>",
+      "FCP-Version": "2026-12-22",
+      "Content-Type": "application/json",
+      "Accept": "application/json, application/problem+json",
+      "Idempotency-Key": "\"z8Y9n2Y4P-sloJbbvzyxSl\"",
+      "traceparent": "00-a754b34c9c3236f29d0d5a38005125e8-0a42cdc613e4a65f-01"
+    },
+    "body": {
+      "revision": 1,
+      "input": {
+        "sku": "SKU-RICE-5KG",
+        "store_id": "jkt-senayan"
+      },
+      "context": {
+        "run_id": "run_Old1",
+        "step_id": "hold",
+        "visit": 1,
+        "locale": "id-ID",
+        "timezone": "Asia/Jakarta",
+        "deadline_ms": 3000,
+        "mode": "live"
+      }
+    },
+    "schema": "call-request.schema.json"
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "Content-Type": "application/problem+json",
+      "FCP-Version": "2026-12-22"
+    },
+    "body": {
+      "type": "https://flowconnectprotocol.org/problems/unknown_revision",
+      "title": "Revision 1 of reserve_item is no longer served",
+      "status": 404,
+      "retryable": false,
+      "supported_revisions": [
+        2
+      ]
+    },
+    "schema": "problem.schema.json"
+  }
+}

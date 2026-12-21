@@ -1,0 +1,30 @@
+name: FCP Enhancement Proposal (FEP)
+description: Propose a change to the protocol. Read CONTRIBUTING.md first.
+labels: [fep, proposal]
+body:
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Motivation
+      description: What problem does this solve for builders or systems? Real use cases, please.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: The change, with example manifests or messages.
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility
+      description: Is it additive? Which conformance level or profile does it belong to?
+    validations:
+      required: true
+  - type: input
+    id: prototype
+    attributes:
+      label: Working prototype
+      description: Link to the implementation that proves it works (required before the FEP can be accepted).

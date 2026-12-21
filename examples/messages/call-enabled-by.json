@@ -1,0 +1,53 @@
+{
+  "title": "Call: outcome enabled by an input flag",
+  "description": "known_outage exists only when check_known_outages is true (enabled_by). The flow author set the flag at design time, so the builder drew the known_outage exit.",
+  "kind": "call",
+  "manifest": "water-utility-kenya",
+  "action": "report_fault",
+  "request": {
+    "from": "host",
+    "method": "POST",
+    "url": "https://api.citywater.example/fcp/actions/report_fault",
+    "headers": {
+      "X-Api-Key": "<API key from the stored connection>",
+      "FCP-Version": "2026-12-22",
+      "Content-Type": "application/json",
+      "Accept": "application/json, application/problem+json",
+      "Idempotency-Key": "\"ldQcoP2rLIOCGlJQL3WyRz\"",
+      "traceparent": "00-66ef3aa6158565a0eeb684ffa147f286-11b5a7cb27574946-01"
+    },
+    "body": {
+      "revision": 1,
+      "input": {
+        "account_number": "0451-30411",
+        "fault_type": "no_water",
+        "check_known_outages": true
+      },
+      "context": {
+        "run_id": "run_3Ttq9",
+        "step_id": "log_fault",
+        "visit": 1,
+        "locale": "en-KE",
+        "timezone": "Africa/Nairobi",
+        "deadline_ms": 4000,
+        "mode": "live"
+      }
+    },
+    "schema": "call-request.schema.json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "FCP-Version": "2026-12-22"
+    },
+    "body": {
+      "outcome": "known_outage",
+      "output": {
+        "interruption_id": "INT-2027-0412",
+        "restore_expected_at": "2027-04-01T20:00:00+03:00"
+      }
+    },
+    "schema": "result.schema.json#/$defs/sync"
+  }
+}

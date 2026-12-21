@@ -1,0 +1,21 @@
+name: Specification issue
+description: Something in the spec, schemas or examples is wrong, unclear or inconsistent.
+labels: [spec]
+body:
+  - type: input
+    id: location
+    attributes:
+      label: Where
+      description: Chapter, requirement ID (for example FCP-CALL-007) or schema file.
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong or unclear
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Suggested change

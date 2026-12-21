@@ -1,0 +1,55 @@
+{
+  "title": "Call: water bill in Kiswahili on a USSD menu",
+  "description": "A USSD menu in Kiswahili looks up a water bill. TZS has an ISO 4217 minor unit of 2, so TZS 25,000.00 is amount_minor 2500000.",
+  "kind": "call",
+  "manifest": "water-utility-tanzania",
+  "action": "get_bill",
+  "request": {
+    "from": "host",
+    "method": "POST",
+    "url": "https://api.city-water.example/fcp/actions/get_bill",
+    "headers": {
+      "X-Api-Key": "<API key from the stored connection>",
+      "FCP-Version": "2026-12-22",
+      "Content-Type": "application/json",
+      "Accept": "application/json, application/problem+json",
+      "Idempotency-Key": "\"An3xbkfLLAPMIcO6o9aNGi\"",
+      "traceparent": "00-33acadb6ce23ae740b7a516c8052b896-ae8a3ab7841c2f1e-01"
+    },
+    "body": {
+      "revision": 1,
+      "input": {
+        "account_number": "100234567"
+      },
+      "context": {
+        "run_id": "run_Tz4b1",
+        "step_id": "angalia_bili",
+        "visit": 1,
+        "locale": "sw-TZ",
+        "timezone": "Africa/Dar_es_Salaam",
+        "deadline_ms": 2500,
+        "mode": "live"
+      }
+    },
+    "schema": "call-request.schema.json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "FCP-Version": "2026-12-22"
+    },
+    "body": {
+      "outcome": "found",
+      "output": {
+        "amount_due": {
+          "amount_minor": 2500000,
+          "currency": "TZS"
+        },
+        "due_date": "2027-04-30",
+        "status": "current"
+      }
+    },
+    "schema": "result.schema.json#/$defs/sync"
+  }
+}

@@ -1,0 +1,478 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowconnectprotocol.org/schema/2026-12-22/problem.schema.json",
+  "title": "FCP problem details",
+  "description": "RFC 9457 problem details (Content-Type: application/problem+json) for technical problems. The type is one of a closed list owned by this specification; each type fixes the HTTP status and whether a retry can help. Host-only types never appear on the wire from a system; they are exposed to flows on the error exit.",
+  "type": "object",
+  "required": [
+    "type",
+    "title",
+    "retryable"
+  ],
+  "properties": {
+    "type": {
+      "anyOf": [
+        {
+          "$ref": "defs.schema.json#/$defs/problemType"
+        },
+        {
+          "$ref": "defs.schema.json#/$defs/hostProblemType"
+        }
+      ]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "status": {
+      "type": "integer",
+      "minimum": 400,
+      "maximum": 599
+    },
+    "detail": {
+      "type": "string",
+      "maxLength": 4000
+    },
+    "instance": {
+      "type": "string",
+      "format": "uri-reference"
+    },
+    "retryable": {
+      "type": "boolean"
+    },
+    "errors": {
+      "description": "invalid_input: one entry per offending input member.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "pointer",
+          "detail"
+        ],
+        "properties": {
+          "pointer": {
+            "$ref": "defs.schema.json#/$defs/jsonPointer"
+          },
+          "detail": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "supported_versions": {
+      "description": "unsupported_version: protocol versions the receiver supports.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "defs.schema.json#/$defs/protocolVersion"
+      }
+    },
+    "supported_revisions": {
+      "description": "unknown_revision: revisions of the action the system still serves.",
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "not_undone": {
+      "description": "partial_failure: effects that happened and could not be undone.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "effect",
+          "description"
+        ],
+        "properties": {
+          "effect": {
+            "$ref": "defs.schema.json#/$defs/effect"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ref": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ext": {
+      "$ref": "defs.schema.json#/$defs/extensionData"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "https://flowconnectprotocol.org/problems/invalid_input"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "const": 400
+          },
+          "retryable": {
+            "const": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "https://flowconnectprotocol.org/problems/unauthorized"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "const": 401
+          },
+          "retryable": {
+            "const": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "https://flowconnectprotocol.org/problems/forbidden"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "const": 403
+          },
+          "retryable": {
+            "const": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "https://flowconnectprotocol.org/problems/unknown_action"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "const": 404
+          },
+          "retryable": {
+            "const": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "https://flowconnectprotocol.org/problems/unknown_revision"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "const": 404
+          },
+          "retryable": {
+            "const": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "https://flowconnectprotocol.org/problems/in_flight"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "const": 409
+          },
+          "retryable": {
+            "const": true
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "https://flowconnectprotocol.org/problems/gone"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "const": 410
+          },
+          "retryable": {
+            "const": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "https://flowconnectprotocol.org/problems/idempotency_mismatch"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "const": 422
+          },
+          "retryable": {
+            "const": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "https://flowconnectprotocol.org/problems/rate_limited"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "const": 429
+          },
+          "retryable": {
+            "const": true
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "https://flowconnectprotocol.org/problems/quota_exceeded"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "const": 403
+          },
+          "retryable": {
+            "const": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "https://flowconnectprotocol.org/problems/unavailable"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "const": 503
+          },
+          "retryable": {
+            "const": true
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "https://flowconnectprotocol.org/problems/unsupported_version"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "status",
+          "supported_versions"
+        ],
+        "properties": {
+          "status": {
+            "const": 400
+          },
+          "retryable": {
+            "const": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "https://flowconnectprotocol.org/problems/partial_failure"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "status",
+          "not_undone"
+        ],
+        "properties": {
+          "status": {
+            "const": 500
+          },
+          "retryable": {
+            "const": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "https://flowconnectprotocol.org/problems/invalid_response"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "retryable": {
+            "const": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "https://flowconnectprotocol.org/problems/undeclared_outcome"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "retryable": {
+            "const": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "https://flowconnectprotocol.org/problems/response_too_large"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "retryable": {
+            "const": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "https://flowconnectprotocol.org/problems/effect_unknown"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "retryable": {
+            "const": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "https://flowconnectprotocol.org/problems/destination_blocked"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "retryable": {
+            "const": false
+          }
+        }
+      }
+    }
+  ]
+}

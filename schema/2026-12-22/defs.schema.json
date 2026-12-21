@@ -1,0 +1,307 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json",
+  "title": "FCP shared definitions",
+  "description": "Shared types for the Flow Connect Protocol, version 2026-12-22 (preview). Other FCP schemas and the input, output and payload schemas inside manifests reference these definitions by this $id. Hosts resolve these references from a local copy and never fetch them over the network.",
+  "$defs": {
+    "protocolVersion": {
+      "description": "An FCP protocol version: a date in YYYY-MM-DD form.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "identifier": {
+      "description": "Identifier for actions, outcomes and context fields: lower-case letter, then lower-case letters, digits or underscores; at most 64 characters.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+    },
+    "reverseDnsName": {
+      "description": "A reverse-DNS name such as example.parcelco.shipment.status_changed. Used for system ids, trigger types, extension ids and extension values of open vocabularies.",
+      "type": "string",
+      "maxLength": 255,
+      "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9_-]*[a-z0-9])?)+$"
+    },
+    "languageTag": {
+      "description": "A BCP 47 language tag, for example en, sw, pt-BR or es-MX.",
+      "type": "string",
+      "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$"
+    },
+    "i18nText": {
+      "description": "Human-readable text as a language map: keys are BCP 47 language tags, values are the text in that language. A manifest's language maps include its default language (the first entry of languages).",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "#/$defs/languageTag" },
+      "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 4000 }
+    },
+    "shortText": {
+      "description": "A label of at most 20 characters, as a plain string or a language map, for USSD menus, IVR prompts and buttons.",
+      "oneOf": [
+        { "type": "string", "minLength": 1, "maxLength": 20 },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "$ref": "#/$defs/languageTag" },
+          "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 20 }
+        }
+      ]
+    },
+    "httpsUrl": {
+      "description": "An absolute https URL.",
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://[^\\s]+$",
+      "maxLength": 2048
+    },
+    "jsonPointer": {
+      "description": "A JSON Pointer (RFC 6901).",
+      "type": "string",
+      "pattern": "^(/([^~/]|~[01])*)*$"
+    },
+    "money": {
+      "description": "An amount of money: an integer number of the currency's ISO 4217 minor units (cents, kobo, centavos; whole units for currencies with no minor unit) and an ISO 4217 alphabetic code. Never a float.",
+      "type": "object",
+      "required": ["amount_minor", "currency"],
+      "properties": {
+        "amount_minor": { "type": "integer" },
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
+      },
+      "additionalProperties": false
+    },
+    "e164": {
+      "description": "A phone number in ITU-T E.164 form: a plus sign, then 2 to 15 digits, no spaces or punctuation.",
+      "type": "string",
+      "format": "e164",
+      "pattern": "^\\+[1-9][0-9]{1,14}$"
+    },
+    "dateTime": {
+      "description": "An RFC 3339 date-time with a time-zone offset (Z or +hh:mm).",
+      "type": "string",
+      "format": "date-time"
+    },
+    "date": {
+      "description": "An RFC 3339 full-date (YYYY-MM-DD).",
+      "type": "string",
+      "format": "date"
+    },
+    "timezone": {
+      "description": "An IANA time-zone name, such as Africa/Nairobi or America/Sao_Paulo, or UTC.",
+      "type": "string",
+      "pattern": "^(UTC|[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)+)$"
+    },
+    "outcomeClass": {
+      "description": "The class of an outcome. success and negative return HTTP 200; pending returns HTTP 202 and later resolves to a final outcome.",
+      "enum": ["success", "negative", "pending"]
+    },
+    "reservedExit": {
+      "description": "Exits every host step has in addition to the declared outcomes. Outcome names never use these.",
+      "enum": ["error", "timeout"]
+    },
+    "effect": {
+      "description": "Advisory effects vocabulary. Extension effects are reverse-DNS names; hosts treat an effect they do not know as needing explicit author confirmation.",
+      "anyOf": [
+        { "enum": ["reads", "writes", "money", "notifies_person", "shares_data", "irreversible"] },
+        { "$ref": "#/$defs/reverseDnsName" }
+      ]
+    },
+    "latency": {
+      "description": "Latency class: instant (under 1 s), interactive (under 5 s), slow (seconds to minutes), deferred (hours to days; always pending).",
+      "enum": ["instant", "interactive", "slow", "deferred"]
+    },
+    "capability": {
+      "description": "A conformance level or profile a system implements. Known values: core, async, triggers, options, conversational, realtime, test_mode, worker_pull, http_signatures. Extension capabilities are reverse-DNS names; receivers ignore capabilities they do not know.",
+      "anyOf": [
+        { "enum": ["core", "async", "triggers", "options", "conversational", "realtime", "test_mode", "worker_pull", "http_signatures"] },
+        { "$ref": "#/$defs/reverseDnsName" }
+      ]
+    },
+    "deliveryMode": {
+      "description": "How events of a trigger reach a host.",
+      "enum": ["webhook", "poll"]
+    },
+    "mode": {
+      "description": "live runs touch the real world; test runs must not (test_mode profile).",
+      "enum": ["live", "test"]
+    },
+    "channel": {
+      "description": "Generic channel kind (conversational profile). chat covers any messaging app; app covers in-app conversations.",
+      "enum": ["sms", "ussd", "voice", "chat", "email", "web", "app", "other"]
+    },
+    "contextField": {
+      "description": "A context field an action may request. Core context fields are always sent and are not requested. Known requestable fields come from the conversational profile; extension fields are reverse-DNS names.",
+      "anyOf": [
+        { "enum": ["channel", "contact.ref", "contact.phone", "contact.name"] },
+        { "$ref": "#/$defs/reverseDnsName" }
+      ]
+    },
+    "problemTypeName": {
+      "description": "Short names of the problem types a system may send.",
+      "enum": [
+        "invalid_input",
+        "unauthorized",
+        "forbidden",
+        "unknown_action",
+        "unknown_revision",
+        "in_flight",
+        "gone",
+        "idempotency_mismatch",
+        "rate_limited",
+        "quota_exceeded",
+        "unavailable",
+        "unsupported_version",
+        "partial_failure"
+      ]
+    },
+    "hostProblemTypeName": {
+      "description": "Short names of problem types only a host produces (never sent by a system).",
+      "enum": ["invalid_response", "undeclared_outcome", "response_too_large", "effect_unknown", "destination_blocked"]
+    },
+    "problemType": {
+      "description": "Problem type URIs a system may send. The base URI https://flowconnectprotocol.org/problems/ is a single constant of this specification.",
+      "enum": [
+        "https://flowconnectprotocol.org/problems/invalid_input",
+        "https://flowconnectprotocol.org/problems/unauthorized",
+        "https://flowconnectprotocol.org/problems/forbidden",
+        "https://flowconnectprotocol.org/problems/unknown_action",
+        "https://flowconnectprotocol.org/problems/unknown_revision",
+        "https://flowconnectprotocol.org/problems/in_flight",
+        "https://flowconnectprotocol.org/problems/gone",
+        "https://flowconnectprotocol.org/problems/idempotency_mismatch",
+        "https://flowconnectprotocol.org/problems/rate_limited",
+        "https://flowconnectprotocol.org/problems/quota_exceeded",
+        "https://flowconnectprotocol.org/problems/unavailable",
+        "https://flowconnectprotocol.org/problems/unsupported_version",
+        "https://flowconnectprotocol.org/problems/partial_failure"
+      ]
+    },
+    "hostProblemType": {
+      "description": "Problem type URIs only a host produces, exposed to flows on the error exit.",
+      "enum": [
+        "https://flowconnectprotocol.org/problems/invalid_response",
+        "https://flowconnectprotocol.org/problems/undeclared_outcome",
+        "https://flowconnectprotocol.org/problems/response_too_large",
+        "https://flowconnectprotocol.org/problems/effect_unknown",
+        "https://flowconnectprotocol.org/problems/destination_blocked"
+      ]
+    },
+    "choice": {
+      "description": "One item of the conversational profile's choices convention. Hosts render choices per channel (buttons, list rows, numbered USSD menu, DTMF prompt).",
+      "type": "object",
+      "required": ["id", "title"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 72 },
+        "description": { "type": "string", "maxLength": 200 }
+      }
+    },
+    "choices": {
+      "description": "The conversational profile's choices convention: a top-level output member named choices.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/choice" }
+    },
+    "operation": {
+      "description": "A pending operation, returned with every pending (HTTP 202) result.",
+      "type": "object",
+      "required": ["id", "status_url", "poll_after_s", "expires_at"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "status_url": { "$ref": "#/$defs/httpsUrl" },
+        "poll_after_s": { "type": "integer", "minimum": 1 },
+        "expires_at": { "$ref": "#/$defs/dateTime" }
+      }
+    },
+    "resumeTarget": {
+      "description": "Where and how a system pushes the final result of a pending outcome. Minted by the host for one wait.",
+      "type": "object",
+      "required": ["url", "token", "expires_at"],
+      "properties": {
+        "url": { "$ref": "#/$defs/httpsUrl" },
+        "token": { "type": "string", "minLength": 22, "maxLength": 512 },
+        "expires_at": { "$ref": "#/$defs/dateTime" }
+      }
+    },
+    "extensionData": {
+      "description": "Extension members, keyed by extension identifier (a reverse-DNS name). Receivers ignore extensions they do not implement.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/reverseDnsName" }
+    },
+    "jsonSchemaObject": {
+      "description": "A JSON Schema 2020-12 document whose root describes a JSON object. Used for outcome outputs and trigger payloads. The root type check is in the FCP validator; $ref values are local (#...) or point at this file's $id.",
+      "$ref": "https://json-schema.org/draft/2020-12/schema",
+      "required": ["type"]
+    },
+    "inputSchema": {
+      "description": "An action input schema (or trigger filter schema): the FCP input subset of JSON Schema 2020-12 that every host can render as a form. The root must have type object.",
+      "$ref": "#/$defs/inputSchemaNode",
+      "required": ["type"]
+    },
+    "inputSchemaNode": {
+      "description": "One node of the FCP input subset. Only the listed keywords, plus annotation keywords starting with x-, are allowed.",
+      "type": "object",
+      "propertyNames": {
+        "anyOf": [
+          {
+            "enum": [
+              "$schema", "$comment", "$ref", "$defs",
+              "type", "title", "description", "default", "examples", "deprecated", "readOnly",
+              "enum", "const", "oneOf",
+              "properties", "required", "additionalProperties",
+              "items", "minItems", "maxItems", "uniqueItems",
+              "minLength", "maxLength", "pattern", "format",
+              "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf"
+            ]
+          },
+          { "pattern": "^x-" }
+        ]
+      },
+      "properties": {
+        "type": {
+          "anyOf": [
+            { "enum": ["object", "array", "string", "number", "integer", "boolean", "null"] },
+            { "type": "array", "items": { "enum": ["object", "array", "string", "number", "integer", "boolean", "null"] }, "minItems": 1, "uniqueItems": true }
+          ]
+        },
+        "$ref": { "type": "string", "pattern": "^(#|https://flowconnectprotocol\\.org/schema/2026-12-22/defs\\.schema\\.json#)" },
+        "$defs": { "type": "object", "additionalProperties": { "$ref": "#/$defs/inputSchemaNode" } },
+        "properties": { "type": "object", "additionalProperties": { "$ref": "#/$defs/inputSchemaNode" } },
+        "additionalProperties": { "anyOf": [{ "type": "boolean" }, { "$ref": "#/$defs/inputSchemaNode" }] },
+        "items": { "$ref": "#/$defs/inputSchemaNode" },
+        "oneOf": {
+          "description": "Only labelled constants are allowed: each branch is { const, title }.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["const"],
+            "propertyNames": { "enum": ["const", "title", "description", "x-fcp-short-title"] }
+          }
+        },
+        "required": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+        "x-fcp-secret": { "$ref": "#/$defs/xFcpSecret" },
+        "x-fcp-static": { "$ref": "#/$defs/xFcpStatic" },
+        "x-fcp-sensitive": { "$ref": "#/$defs/xFcpSensitive" },
+        "x-fcp-options": { "$ref": "#/$defs/xFcpOptions" },
+        "x-fcp-short-title": { "$ref": "#/$defs/shortText" }
+      }
+    },
+    "xFcpSecret": {
+      "description": "x-fcp-secret: the value is a credential. Hosts vault it, never log, echo or display it, and never compose it from flow variables.",
+      "type": "boolean"
+    },
+    "xFcpStatic": {
+      "description": "x-fcp-static: the value is fixed when the flow is designed; hosts refuse runtime templating.",
+      "type": "boolean"
+    },
+    "xFcpSensitive": {
+      "description": "x-fcp-sensitive: personal data. redact hides the whole value in logs and traces; last4 keeps only the last four characters.",
+      "enum": ["redact", "last4"]
+    },
+    "xFcpOptions": {
+      "description": "x-fcp-options: values come from the options endpoint. depends_on lists JSON Pointers (into the same input) whose values the options depend on. On an array schema, the options are for its items.",
+      "type": "object",
+      "properties": {
+        "searchable": { "type": "boolean" },
+        "depends_on": { "type": "array", "items": { "$ref": "#/$defs/jsonPointer" }, "uniqueItems": true }
+      },
+      "additionalProperties": false
+    }
+  }
+}

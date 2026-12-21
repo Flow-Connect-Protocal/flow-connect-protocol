@@ -1,0 +1,53 @@
+{
+  "title": "Options: searchable field",
+  "description": "A searchable field sends what the author typed in query. Results are paged with an opaque cursor.",
+  "kind": "options",
+  "manifest": "retail-stock-indonesia",
+  "action": "check_availability",
+  "request": {
+    "from": "host",
+    "method": "POST",
+    "url": "https://api.toko-nusantara.example/fcp/options",
+    "headers": {
+      "Authorization": "Bearer <access token from the stored connection>",
+      "FCP-Version": "2026-12-22",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "action": "check_availability",
+      "revision": 1,
+      "field": "/stores",
+      "input": {},
+      "query": "jakarta",
+      "cursor": null,
+      "locale": "id-ID"
+    },
+    "schema": "options.schema.json#/$defs/request"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "FCP-Version": "2026-12-22"
+    },
+    "body": {
+      "items": [
+        {
+          "value": "jkt-kemang",
+          "title": "Toko Nusantara Kemang"
+        },
+        {
+          "value": "jkt-senayan",
+          "title": "Toko Nusantara Senayan"
+        },
+        {
+          "value": "jkt-blok-m",
+          "title": "Toko Nusantara Blok M"
+        }
+      ],
+      "next_cursor": "opt_c_2",
+      "ttl_s": 600
+    },
+    "schema": "options.schema.json#/$defs/response"
+  }
+}

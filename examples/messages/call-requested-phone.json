@@ -1,0 +1,63 @@
+{
+  "title": "Call: conversational profile, requested phone number",
+  "description": "list_students declares that it needs contact.phone and why. The workspace allowed it, so the host sends the guardian's phone with the opaque contact ref. Nothing else about the conversation is sent.",
+  "kind": "call",
+  "manifest": "school-fees-nigeria",
+  "action": "list_students",
+  "request": {
+    "from": "host",
+    "method": "POST",
+    "url": "https://fees.brightpath-schools.example/fcp/actions/list_students",
+    "headers": {
+      "X-Api-Key": "<API key from the stored connection>",
+      "FCP-Version": "2026-12-22",
+      "Content-Type": "application/json",
+      "Accept": "application/json, application/problem+json",
+      "Idempotency-Key": "\"mP9OqCw4PmTdTkJH4vT3UN\"",
+      "traceparent": "00-6cee97f139a8129adf404bd682783bfa-96e9bcd35e6554ea-01"
+    },
+    "body": {
+      "revision": 1,
+      "input": {},
+      "context": {
+        "run_id": "run_Nf20a",
+        "step_id": "pick_child",
+        "visit": 1,
+        "locale": "en-NG",
+        "timezone": "Africa/Lagos",
+        "deadline_ms": 3000,
+        "mode": "live",
+        "contact": {
+          "ref": "ct_4ZbR0q8yLwX2",
+          "phone": "+2348000000123"
+        }
+      }
+    },
+    "schema": "call-request.schema.json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "FCP-Version": "2026-12-22"
+    },
+    "body": {
+      "outcome": "students_found",
+      "output": {
+        "choices": [
+          {
+            "id": "STU-10231",
+            "title": "Adaeze O.",
+            "description": "JSS 2, Ikeja campus"
+          },
+          {
+            "id": "STU-10877",
+            "title": "Tunde O.",
+            "description": "Primary 5, Ikeja campus"
+          }
+        ]
+      }
+    },
+    "schema": "result.schema.json#/$defs/sync"
+  }
+}

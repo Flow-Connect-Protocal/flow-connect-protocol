@@ -1,0 +1,59 @@
+{
+  "title": "Call: issue a payment control number",
+  "description": "The flow asks for a 12-digit control number for the amount due, shows it to the customer, then waits for the bill.paid event correlated on that control number.",
+  "kind": "call",
+  "manifest": "water-utility-tanzania",
+  "action": "get_control_number",
+  "request": {
+    "from": "host",
+    "method": "POST",
+    "url": "https://api.city-water.example/fcp/actions/get_control_number",
+    "headers": {
+      "X-Api-Key": "<API key from the stored connection>",
+      "FCP-Version": "2026-12-22",
+      "Content-Type": "application/json",
+      "Accept": "application/json, application/problem+json",
+      "Idempotency-Key": "\"4J4z0vBvJHwuZ4hh3RLbLU\"",
+      "traceparent": "00-b17786963aac4ff017b481af178d7acf-9b37a097aa729445-01"
+    },
+    "body": {
+      "revision": 1,
+      "input": {
+        "account_number": "100234567",
+        "amount": {
+          "amount_minor": 2500000,
+          "currency": "TZS"
+        }
+      },
+      "context": {
+        "run_id": "run_Tz4b1",
+        "step_id": "namba_ya_malipo",
+        "visit": 1,
+        "locale": "sw-TZ",
+        "timezone": "Africa/Dar_es_Salaam",
+        "deadline_ms": 4000,
+        "mode": "live"
+      }
+    },
+    "schema": "call-request.schema.json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "FCP-Version": "2026-12-22"
+    },
+    "body": {
+      "outcome": "issued",
+      "output": {
+        "control_number": "991400287153",
+        "amount": {
+          "amount_minor": 2500000,
+          "currency": "TZS"
+        },
+        "expires_at": "2027-05-14T23:59:59+03:00"
+      }
+    },
+    "schema": "result.schema.json#/$defs/sync"
+  }
+}

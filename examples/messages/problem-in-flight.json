@@ -1,0 +1,60 @@
+{
+  "title": "Call: technical problem (in_flight)",
+  "description": "The host retried after a connection reset while the first attempt was still running. Same Idempotency-Key, so the system answers 409 in_flight; the host retries again after Retry-After and then receives the stored first result.",
+  "kind": "call",
+  "manifest": "parcel-carrier-mexico",
+  "action": "create_pickup",
+  "request": {
+    "from": "host",
+    "method": "POST",
+    "url": "https://api.parcelco.example/fcp/actions/create_pickup",
+    "headers": {
+      "Authorization": "Bearer <access token from the stored connection>",
+      "FCP-Version": "2026-12-22",
+      "Content-Type": "application/json",
+      "Accept": "application/json, application/problem+json",
+      "Idempotency-Key": "\"sRDsGqV2ZxfVMLXXJqsTTJ\"",
+      "traceparent": "00-5e1d65eec00268a2eb43d46fb3f06a49-f518192e113c4447-01"
+    },
+    "body": {
+      "revision": 1,
+      "input": {
+        "billing_account_key": "bk_live_example_only",
+        "address": {
+          "line1": "Av. Insurgentes Sur 1602",
+          "city": "Ciudad de México",
+          "postal_code": "03940",
+          "state": "CDMX"
+        },
+        "contact_phone": "+525512345678",
+        "parcels": 3,
+        "ready_from": "2027-04-12T09:00:00-06:00"
+      },
+      "context": {
+        "run_id": "run_Pk7",
+        "step_id": "book_pickup",
+        "visit": 1,
+        "locale": "es-MX",
+        "timezone": "America/Mexico_City",
+        "deadline_ms": 5000,
+        "mode": "live"
+      }
+    },
+    "schema": "call-request.schema.json"
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "Content-Type": "application/problem+json",
+      "FCP-Version": "2026-12-22",
+      "Retry-After": "1"
+    },
+    "body": {
+      "type": "https://flowconnectprotocol.org/problems/in_flight",
+      "title": "A request with this Idempotency-Key is still being processed",
+      "status": 409,
+      "retryable": true
+    },
+    "schema": "problem.schema.json"
+  }
+}

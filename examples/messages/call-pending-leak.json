@@ -1,0 +1,67 @@
+{
+  "title": "Call: leak report that needs an inspection (pending)",
+  "description": "No repair job covers this spot, so the utility sends an inspector and answers 202 with the pending outcome under_inspection. The step holds; its exits are repair_scheduled and not_found_on_site, plus error and timeout.",
+  "kind": "call",
+  "manifest": "water-utility-tanzania",
+  "action": "report_leak",
+  "request": {
+    "from": "host",
+    "method": "POST",
+    "url": "https://api.city-water.example/fcp/actions/report_leak",
+    "headers": {
+      "X-Api-Key": "<API key from the stored connection>",
+      "FCP-Version": "2026-12-22",
+      "Content-Type": "application/json",
+      "Accept": "application/json, application/problem+json",
+      "Idempotency-Key": "\"i9i_uIITJP-KtRVu5PblD7\"",
+      "traceparent": "00-f6e96ae956af3fd5a856c17e75bb9aab-25394c926c5d9374-01"
+    },
+    "body": {
+      "revision": 1,
+      "input": {
+        "location": {
+          "lat": -6.8161,
+          "lng": 39.2803
+        },
+        "description": "Bomba linavuja kando ya barabara, karibu na kituo cha daladala.",
+        "reporter_phone": "+255700000123"
+      },
+      "context": {
+        "run_id": "run_Lk20",
+        "step_id": "ripoti_uvujaji",
+        "visit": 1,
+        "locale": "sw-TZ",
+        "timezone": "Africa/Dar_es_Salaam",
+        "deadline_ms": 5000,
+        "mode": "live"
+      },
+      "resume": {
+        "url": "https://hooks.flowbuilder.example/fcp/resume/conn_cw55",
+        "token": "rt_Wm7rPq2ZxL0aT8vYk3NcEd",
+        "expires_at": "2027-04-17T12:00:00Z"
+      }
+    },
+    "schema": "call-request.schema.json"
+  },
+  "response": {
+    "status": 202,
+    "headers": {
+      "Content-Type": "application/json",
+      "FCP-Version": "2026-12-22"
+    },
+    "body": {
+      "outcome": "under_inspection",
+      "output": {
+        "ticket_id": "LK-2027-01884",
+        "inspect_by": "2027-04-15T12:00:00+03:00"
+      },
+      "operation": {
+        "id": "op_lk_01884",
+        "status_url": "https://api.city-water.example/fcp/operations/op_lk_01884",
+        "poll_after_s": 3600,
+        "expires_at": "2027-04-17T12:00:00Z"
+      }
+    },
+    "schema": "result.schema.json#/$defs/pending"
+  }
+}

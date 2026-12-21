@@ -1,0 +1,23 @@
+{
+  "title": "Discover: revalidate a cached manifest",
+  "description": "When max-age has passed, the host revalidates with If-None-Match. 304 means the cached copy is still current.",
+  "kind": "manifest_fetch",
+  "manifest": "clinic-uk",
+  "request": {
+    "from": "host",
+    "method": "GET",
+    "url": "https://api.lakeside-clinic.example/.well-known/fcp",
+    "headers": {
+      "Accept": "application/json",
+      "FCP-Version": "2026-12-22",
+      "If-None-Match": "\"m-7c1e9a40\""
+    }
+  },
+  "response": {
+    "status": 304,
+    "headers": {
+      "ETag": "\"m-7c1e9a40\"",
+      "Cache-Control": "private, max-age=3600"
+    }
+  }
+}

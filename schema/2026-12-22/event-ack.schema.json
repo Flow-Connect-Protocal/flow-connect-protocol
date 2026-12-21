@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowconnectprotocol.org/schema/2026-12-22/event-ack.schema.json",
+  "title": "FCP event acknowledgement",
+  "description": "Body of the host's HTTP 200 reply to a pushed event: what the event did.",
+  "type": "object",
+  "required": ["result"],
+  "properties": {
+    "result": {
+      "description": "woke: a waiting run whose correlation value matched has resumed. started: a new run began. ignored: neither. When several runs are affected, woke wins over started.",
+      "enum": ["started", "woke", "ignored"]
+    },
+    "run_id": {
+      "description": "The run that was woken or started (the first, when several).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "runs": {
+      "description": "Every run affected, when an event fans out to several flows.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["run_id", "result"],
+        "properties": {
+          "run_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "result": { "enum": ["started", "woke"] }
+        }
+      }
+    },
+    "ext": { "$ref": "defs.schema.json#/$defs/extensionData" }
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowconnectprotocol.org/schema/2026-12-22/worker-pull.schema.json",
+  "title": "FCP worker_pull profile messages",
+  "description": "For systems that accept no inbound traffic: the system's worker fetches calls from the host (fetch-and-lock) and reports results. POST {jobs_url}/lock takes $defs/lockRequest and returns $defs/lockResponse; POST {jobs_url}/{job_id}/complete takes $defs/complete; POST {jobs_url}/{job_id}/fail takes a problem (problem.schema.json); POST {jobs_url}/{job_id}/extend takes $defs/extend.",
+  "$defs": {
+    "lockRequest": {
+      "type": "object",
+      "required": ["max_jobs", "lock_s"],
+      "properties": {
+        "max_jobs": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "lock_s": { "type": "integer", "minimum": 5, "maximum": 3600 },
+        "actions": { "type": "array", "items": { "$ref": "defs.schema.json#/$defs/identifier" }, "uniqueItems": true },
+        "wait_s": { "description": "Long-poll: seconds the host may hold the request open when no job is ready.", "type": "integer", "minimum": 0, "maximum": 30 }
+      }
+    },
+    "lockResponse": {
+      "type": "object",
+      "required": ["jobs"],
+      "properties": {
+        "jobs": { "type": "array", "items": { "$ref": "#/$defs/job" } }
+      }
+    },
+    "job": {
+      "type": "object",
+      "required": ["job_id", "action", "revision", "input", "context", "idempotency_key", "locked_until"],
+      "properties": {
+        "job_id": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "action": { "$ref": "defs.schema.json#/$defs/identifier" },
+        "revision": { "type": "integer", "minimum": 1 },
+        "input": { "type": "object" },
+        "context": { "$ref": "call-request.schema.json#/$defs/context" },
+        "idempotency_key": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "locked_until": { "$ref": "defs.schema.json#/$defs/dateTime" },
+        "traceparent": { "type": "string" }
+      }
+    },
+    "complete": {
+      "type": "object",
+      "required": ["outcome", "output"],
+      "properties": {
+        "outcome": { "$ref": "defs.schema.json#/$defs/identifier" },
+        "output": { "type": "object" },
+        "item": { "type": "string" }
+      }
+    },
+    "extend": {
+      "type": "object",
+      "required": ["lock_s"],
+      "properties": {
+        "lock_s": { "type": "integer", "minimum": 5, "maximum": 3600 }
+      }
+    }
+  }
+}

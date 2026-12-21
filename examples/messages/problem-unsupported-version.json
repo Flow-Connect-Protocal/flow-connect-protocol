@@ -1,0 +1,53 @@
+{
+  "title": "Call: technical problem (unsupported_version)",
+  "description": "A host sent a protocol version the system does not serve. The problem lists the versions it does.",
+  "kind": "call",
+  "manifest": "parcel-carrier-mexico",
+  "action": "track_shipment",
+  "request": {
+    "from": "host",
+    "method": "POST",
+    "url": "https://api.parcelco.example/fcp/actions/track_shipment",
+    "headers": {
+      "Authorization": "Bearer <access token from the stored connection>",
+      "FCP-Version": "2026-11-01",
+      "Content-Type": "application/json",
+      "Accept": "application/json, application/problem+json",
+      "Idempotency-Key": "\"nCjuJtlAWHUtDVOWP_vpDC\"",
+      "traceparent": "00-ec4faa1e45bbc4d879a64e83035d6dfb-eebbc5c1b14a7797-01"
+    },
+    "body": {
+      "revision": 2,
+      "input": {
+        "tracking_number": "MX-88412-PL"
+      },
+      "context": {
+        "run_id": "run_Tr3",
+        "step_id": "track",
+        "visit": 1,
+        "locale": "es-MX",
+        "timezone": "America/Mexico_City",
+        "deadline_ms": 5000,
+        "mode": "live"
+      }
+    },
+    "schema": "call-request.schema.json"
+  },
+  "response": {
+    "status": 400,
+    "headers": {
+      "Content-Type": "application/problem+json",
+      "FCP-Version": "2026-12-22"
+    },
+    "body": {
+      "type": "https://flowconnectprotocol.org/problems/unsupported_version",
+      "title": "Protocol version 2026-11-01 is not supported",
+      "status": 400,
+      "retryable": false,
+      "supported_versions": [
+        "2026-12-22"
+      ]
+    },
+    "schema": "problem.schema.json"
+  }
+}

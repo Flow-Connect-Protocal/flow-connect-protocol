@@ -1,0 +1,61 @@
+{
+  "title": "Call: test mode with a forced outcome",
+  "description": "In the flow simulator the host calls the real system in test mode and asks for the slot_taken path. The system answers with a schema-valid slot_taken result and books nothing.",
+  "kind": "call",
+  "manifest": "clinic-uk",
+  "action": "book_appointment",
+  "request": {
+    "from": "host",
+    "method": "POST",
+    "url": "https://api.lakeside-clinic.example/fcp/actions/book_appointment",
+    "headers": {
+      "Authorization": "Bearer <access token from the stored connection>",
+      "FCP-Version": "2026-12-22",
+      "Content-Type": "application/json",
+      "Accept": "application/json, application/problem+json",
+      "Idempotency-Key": "\"MA2dWJ-NKykO-uoEfAxKsl\"",
+      "traceparent": "00-bb8b8f660a57a3c65c176749a8d630ab-9b73ab1f47d38794-01"
+    },
+    "body": {
+      "revision": 3,
+      "input": {
+        "patient_phone": "+441632960123",
+        "service_id": "physio",
+        "slot_id": "s_0915"
+      },
+      "context": {
+        "run_id": "sim_00a1",
+        "step_id": "book",
+        "visit": 1,
+        "locale": "en-GB",
+        "timezone": "Europe/London",
+        "deadline_ms": 5000,
+        "mode": "test",
+        "test_outcome": "slot_taken",
+        "contact": {
+          "ref": "ct_sim_01"
+        }
+      }
+    },
+    "schema": "call-request.schema.json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "FCP-Version": "2026-12-22"
+    },
+    "body": {
+      "outcome": "slot_taken",
+      "output": {
+        "alternatives": [
+          {
+            "slot_id": "s_1030",
+            "starts_at": "2027-04-06T10:30:00+01:00"
+          }
+        ]
+      }
+    },
+    "schema": "result.schema.json#/$defs/sync"
+  }
+}

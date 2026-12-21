@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowconnectprotocol.org/schema/2026-12-22/result.schema.json",
+  "title": "FCP call result",
+  "description": "Body of a successful call response: exactly one declared outcome and its output. $defs/sync is returned with HTTP 200 (success or negative outcomes); $defs/pending with HTTP 202 (pending outcomes).",
+  "oneOf": [
+    { "$ref": "#/$defs/sync" },
+    { "$ref": "#/$defs/pending" }
+  ],
+  "$defs": {
+    "sync": {
+      "type": "object",
+      "required": ["outcome", "output"],
+      "properties": {
+        "outcome": { "$ref": "defs.schema.json#/$defs/identifier" },
+        "output": { "type": "object" },
+        "item": {
+          "description": "For an outcome declared with per_item_of: the key of the selected item.",
+          "type": "string"
+        },
+        "ext": { "$ref": "defs.schema.json#/$defs/extensionData" }
+      },
+      "not": { "required": ["operation"] }
+    },
+    "pending": {
+      "type": "object",
+      "required": ["outcome", "output", "operation"],
+      "properties": {
+        "outcome": { "$ref": "defs.schema.json#/$defs/identifier" },
+        "output": { "type": "object" },
+        "operation": { "$ref": "defs.schema.json#/$defs/operation" },
+        "ext": { "$ref": "defs.schema.json#/$defs/extensionData" }
+      }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "title": "Resume by poll: consent granted",
+  "description": "Polling every five seconds, the host sees the final outcome consent_granted and continues the run.",
+  "kind": "operation_status",
+  "manifest": "civic-registry-india",
+  "action": "request_consent",
+  "pending_outcome": "consent_pending",
+  "request": {
+    "from": "host",
+    "method": "GET",
+    "url": "https://api.civic-registry.example/fcp/operations/op_cr_5f21a9",
+    "headers": {
+      "Authorization": "Bearer <access token from the stored connection>",
+      "FCP-Version": "2026-12-22"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "FCP-Version": "2026-12-22"
+    },
+    "body": {
+      "operation_id": "op_cr_5f21a9",
+      "outcome": "consent_granted",
+      "output": {
+        "consent_id": "CN-88c013",
+        "valid_until": "2027-04-08T11:30:00+05:30"
+      }
+    },
+    "schema": "operation-status.schema.json#/$defs/final"
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "title": "Trigger: event matches nothing",
+  "description": "No run waits on this ticket and no flow starts on it. The host still answers 200 so the system does not retry.",
+  "kind": "event",
+  "manifest": "water-utility-kenya",
+  "trigger": "example.citywater.fault.resolved",
+  "request": {
+    "from": "system",
+    "method": "POST",
+    "url": "https://hooks.flowbuilder.example/fcp/events/conn_cw01/s_03",
+    "headers": {
+      "Content-Type": "application/cloudevents+json",
+      "FCP-Version": "2026-12-22",
+      "webhook-id": "evt_cw_33810",
+      "webhook-timestamp": "1806586925",
+      "webhook-signature": "v1,iL6HeLEmOaxMbXl9RBNuscZ4dcANYs8gOmlk7VsidfM="
+    },
+    "body": {
+      "specversion": "1.0",
+      "id": "evt_cw_33810",
+      "source": "https://api.citywater.example/fcp",
+      "type": "example.citywater.fault.resolved",
+      "subject": "FLT-77001",
+      "time": "2027-04-01T13:42:00Z",
+      "datacontenttype": "application/json",
+      "fcpsubscription": "sub_cw_9",
+      "fcprevision": 1,
+      "data": {
+        "ticket_ref": "FLT-77001",
+        "account_number": "0451-10022",
+        "resolved_at": "2027-04-01T16:42:00+03:00",
+        "resolution": "no_fault_found"
+      }
+    },
+    "schema": "event.schema.json#/$defs/webhook"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "result": "ignored"
+    },
+    "schema": "event-ack.schema.json"
+  }
+}

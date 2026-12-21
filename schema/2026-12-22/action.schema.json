@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowconnectprotocol.org/schema/2026-12-22/action.schema.json",
+  "title": "FCP action",
+  "description": "One operation a system offers. A host renders each action as one step whose exits are the declared outcomes plus the reserved exits error and timeout. The root schema is the full action declaration; $defs/summary is the short form used in a manifest index.",
+  "type": "object",
+  "required": ["id", "revision", "title", "effects", "latency", "input", "outcomes", "examples"],
+  "properties": {
+    "id": { "$ref": "defs.schema.json#/$defs/identifier" },
+    "revision": { "type": "integer", "minimum": 1 },
+    "title": { "$ref": "defs.schema.json#/$defs/i18nText" },
+    "description": { "$ref": "defs.schema.json#/$defs/i18nText" },
+    "effects": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "defs.schema.json#/$defs/effect" }
+    },
+    "latency": { "$ref": "defs.schema.json#/$defs/latency" },
+    "input": { "$ref": "defs.schema.json#/$defs/inputSchema" },
+    "outcomes": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/outcome" }
+    },
+    "examples": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/example" }
+    },
+    "context": {
+      "description": "Context fields beyond the core context that this action asks the host to send.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/contextRequest" }
+    },
+    "deprecated": { "type": "boolean" },
+    "sunset": { "$ref": "defs.schema.json#/$defs/date" },
+    "replaced_by": { "$ref": "#/$defs/actionRef" },
+    "ext": { "$ref": "defs.schema.json#/$defs/extensionData" }
+  },
+  "if": { "required": ["deprecated"], "properties": { "deprecated": { "const": true } } },
+  "then": { "required": ["sunset"] },
+  "$defs": {
+    "outcome": {
+      "description": "One way an action can end, declared by the system.",
+      "type": "object",
+      "required": ["name", "class", "title", "output"],
+      "properties": {
+        "name": {
+          "allOf": [
+            { "$ref": "defs.schema.json#/$defs/identifier" },
+            { "not": { "$ref": "defs.schema.json#/$defs/reservedExit" } }
+          ]
+        },
+        "class": { "$ref": "defs.schema.json#/$defs/outcomeClass" },
+        "optional": { "type": "boolean", "default": false },
+        "title": { "$ref": "defs.schema.json#/$defs/i18nText" },
+        "description": { "$ref": "defs.schema.json#/$defs/i18nText" },
+        "output": { "$ref": "defs.schema.json#/$defs/jsonSchemaObject" },
+        "resolves_to": {
+          "description": "Pending outcomes only: the final outcomes this pending outcome can resolve to.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "defs.schema.json#/$defs/identifier" }
+        },
+        "per_item_of": {
+          "description": "JSON Pointer into the input to an array; the outcome becomes one exit per item.",
+          "$ref": "defs.schema.json#/$defs/jsonPointer"
+        },
+        "enabled_by": {
+          "description": "JSON Pointer into the input to a boolean; the outcome exists only when that boolean is true.",
+          "$ref": "defs.schema.json#/$defs/jsonPointer"
+        },
+        "ext": { "$ref": "defs.schema.json#/$defs/extensionData" }
+      },
+      "if": { "properties": { "class": { "const": "pending" } } },
+      "then": { "required": ["resolves_to"], "not": { "required": ["per_item_of"] } },
+      "else": { "not": { "required": ["resolves_to"] } }
+    },
+    "example": {
+      "description": "A worked example: this input leads to this outcome with this output. Hosts use examples to simulate the step offline.",
+      "type": "object",
+      "required": ["input", "outcome", "output"],
+      "properties": {
+        "title": { "$ref": "defs.schema.json#/$defs/i18nText" },
+        "input": { "type": "object" },
+        "outcome": { "$ref": "defs.schema.json#/$defs/identifier" },
+        "item": { "type": "string" },
+        "output": { "type": "object" }
+      }
+    },
+    "contextRequest": {
+      "description": "A request for one context field, with the reason shown to the flow author.",
+      "type": "object",
+      "required": ["field", "purpose"],
+      "properties": {
+        "field": { "$ref": "defs.schema.json#/$defs/contextField" },
+        "required": { "type": "boolean", "default": false },
+        "purpose": { "$ref": "defs.schema.json#/$defs/i18nText" }
+      }
+    },
+    "actionRef": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": { "$ref": "defs.schema.json#/$defs/identifier" },
+        "revision": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "summary": {
+      "description": "Index entry for an action whose full declaration is served separately at href (same origin as base_url).",
+      "type": "object",
+      "required": ["id", "revision", "title", "href"],
+      "properties": {
+        "id": { "$ref": "defs.schema.json#/$defs/identifier" },
+        "revision": { "type": "integer", "minimum": 1 },
+        "title": { "$ref": "defs.schema.json#/$defs/i18nText" },
+        "description": { "$ref": "defs.schema.json#/$defs/i18nText" },
+        "effects": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "defs.schema.json#/$defs/effect" }
+        },
+        "latency": { "$ref": "defs.schema.json#/$defs/latency" },
+        "deprecated": { "type": "boolean" },
+        "sunset": { "$ref": "defs.schema.json#/$defs/date" },
+        "href": { "$ref": "defs.schema.json#/$defs/httpsUrl" },
+        "ext": { "$ref": "defs.schema.json#/$defs/extensionData" }
+      },
+      "not": { "required": ["outcomes"] }
+    }
+  }
+}

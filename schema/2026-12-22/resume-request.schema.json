@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowconnectprotocol.org/schema/2026-12-22/resume-request.schema.json",
+  "title": "FCP resume request",
+  "description": "Body a system POSTs to the host's resume.url, signed with Standard Webhooks. $defs/final finishes the wait; $defs/heartbeat asks the host to extend it, and the host answers a heartbeat with $defs/heartbeatAck.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/final"
+    },
+    {
+      "$ref": "#/$defs/heartbeat"
+    }
+  ],
+  "$defs": {
+    "final": {
+      "type": "object",
+      "required": [
+        "token",
+        "operation_id",
+        "outcome",
+        "output"
+      ],
+      "properties": {
+        "token": {
+          "type": "string",
+          "minLength": 22,
+          "maxLength": 512
+        },
+        "operation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "outcome": {
+          "$ref": "defs.schema.json#/$defs/identifier"
+        },
+        "output": {
+          "type": "object"
+        },
+        "item": {
+          "type": "string"
+        },
+        "ext": {
+          "$ref": "defs.schema.json#/$defs/extensionData"
+        }
+      },
+      "not": {
+        "required": [
+          "extend_until"
+        ]
+      }
+    },
+    "heartbeat": {
+      "type": "object",
+      "required": [
+        "token",
+        "operation_id",
+        "extend_until"
+      ],
+      "properties": {
+        "token": {
+          "type": "string",
+          "minLength": 22,
+          "maxLength": 512
+        },
+        "operation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "extend_until": {
+          "$ref": "defs.schema.json#/$defs/dateTime"
+        },
+        "ext": {
+          "$ref": "defs.schema.json#/$defs/extensionData"
+        }
+      },
+      "not": {
+        "required": [
+          "outcome"
+        ]
+      }
+    },
+    "heartbeatAck": {
+      "description": "Host reply (HTTP 200) to a heartbeat: the expiry the host granted, capped at its maximum wait.",
+      "type": "object",
+      "required": [
+        "expires_at"
+      ],
+      "properties": {
+        "expires_at": {
+          "$ref": "defs.schema.json#/$defs/dateTime"
+        }
+      }
+    }
+  }
+}

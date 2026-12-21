@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowconnectprotocol.org/schema/2026-12-22/subscription.schema.json",
+  "title": "FCP subscription",
+  "description": "POST {base_url}/subscriptions takes $defs/request and answers 201 Created with a Location header and $defs/response. POST {Location}/renew takes $defs/renew and answers 200 with $defs/response. DELETE {Location} unsubscribes.",
+  "oneOf": [
+    { "$ref": "#/$defs/request" },
+    { "$ref": "#/$defs/response" }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "required": ["trigger", "url"],
+      "properties": {
+        "trigger": { "$ref": "defs.schema.json#/$defs/reverseDnsName" },
+        "revision": {
+          "description": "Trigger revision to deliver. Defaults to the latest revision.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "url": {
+          "description": "Host endpoint that receives the events. Unique per connection and subscription.",
+          "$ref": "defs.schema.json#/$defs/httpsUrl"
+        },
+        "filter": {
+          "description": "Validates against the trigger's filter schema.",
+          "type": "object"
+        },
+        "ttl_s": {
+          "description": "Requested lifetime in seconds; the system may grant less.",
+          "type": "integer",
+          "minimum": 60
+        },
+        "mode": { "$ref": "defs.schema.json#/$defs/mode" },
+        "ext": { "$ref": "defs.schema.json#/$defs/extensionData" }
+      },
+      "not": { "required": ["id"] }
+    },
+    "response": {
+      "type": "object",
+      "required": ["id", "trigger", "revision", "url", "expires_at"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "trigger": { "$ref": "defs.schema.json#/$defs/reverseDnsName" },
+        "revision": { "type": "integer", "minimum": 1 },
+        "url": { "$ref": "defs.schema.json#/$defs/httpsUrl" },
+        "filter": { "type": "object" },
+        "mode": { "$ref": "defs.schema.json#/$defs/mode" },
+        "expires_at": { "$ref": "defs.schema.json#/$defs/dateTime" },
+        "ext": { "$ref": "defs.schema.json#/$defs/extensionData" }
+      }
+    },
+    "renew": {
+      "type": "object",
+      "properties": {
+        "ttl_s": { "type": "integer", "minimum": 60 },
+        "ext": { "$ref": "defs.schema.json#/$defs/extensionData" }
+      }
+    }
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "title": "Call: technical problem (rate_limited)",
+  "description": "Too many calls on this connection. The host backs off for at least Retry-After seconds; if that passes the deadline it takes the error exit.",
+  "kind": "call",
+  "manifest": "parcel-carrier-mexico",
+  "action": "track_shipment",
+  "request": {
+    "from": "host",
+    "method": "POST",
+    "url": "https://api.parcelco.example/fcp/actions/track_shipment",
+    "headers": {
+      "Authorization": "Bearer <access token from the stored connection>",
+      "FCP-Version": "2026-12-22",
+      "Content-Type": "application/json",
+      "Accept": "application/json, application/problem+json",
+      "Idempotency-Key": "\"W83GhxaPHUOzYSQ4-hbGrC\"",
+      "traceparent": "00-641ae4ec927add9363a0bcfc2a631275-2f9f735d8ee85a04-01"
+    },
+    "body": {
+      "revision": 2,
+      "input": {
+        "tracking_number": "MX-88412-PL"
+      },
+      "context": {
+        "run_id": "run_Tr2",
+        "step_id": "track",
+        "visit": 1,
+        "locale": "es-MX",
+        "timezone": "America/Mexico_City",
+        "deadline_ms": 5000,
+        "mode": "live"
+      }
+    },
+    "schema": "call-request.schema.json"
+  },
+  "response": {
+    "status": 429,
+    "headers": {
+      "Content-Type": "application/problem+json",
+      "FCP-Version": "2026-12-22",
+      "Retry-After": "3"
+    },
+    "body": {
+      "type": "https://flowconnectprotocol.org/problems/rate_limited",
+      "title": "Rate limit of 20 requests per second exceeded",
+      "status": 429,
+      "retryable": true
+    },
+    "schema": "problem.schema.json"
+  }
+}

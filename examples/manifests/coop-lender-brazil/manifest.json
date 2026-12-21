@@ -1,0 +1,276 @@
+{
+  "fcp": "2026-12-22",
+  "system": {
+    "id": "example.coop-lender",
+    "name": { "pt-BR": "Cooperativa de Crédito Horizonte", "en": "Horizonte Credit Cooperative" },
+    "description": {
+      "pt-BR": "Elegibilidade e pedidos de microcrédito para cooperados.",
+      "en": "Microloan eligibility and applications for cooperative members."
+    },
+    "docs_url": "https://coop-lender.example/desenvolvedores",
+    "terms_url": "https://coop-lender.example/termos",
+    "privacy_url": "https://coop-lender.example/privacidade"
+  },
+  "base_url": "https://api.coop-lender.example/fcp",
+  "languages": ["pt-BR", "en"],
+  "capabilities": ["core", "async", "options", "test_mode", "http_signatures"],
+  "auth": [
+    {
+      "type": "oauth2_client_credentials",
+      "token_url": "https://auth.coop-lender.example/oauth2/token",
+      "scopes": ["loans.read", "loans.apply"],
+      "audience": "https://api.coop-lender.example/fcp",
+      "client_auth": "client_secret_basic",
+      "setup_url": "https://coop-lender.example/desenvolvedores/credenciais"
+    }
+  ],
+  "http_signatures": {
+    "algorithms": ["ed25519"],
+    "required": false,
+    "key_registration_url": "https://coop-lender.example/desenvolvedores/chaves"
+  },
+  "connection_test": "whoami",
+  "actions": [
+    {
+      "id": "whoami",
+      "revision": 1,
+      "title": { "pt-BR": "Verificar conexão", "en": "Check connection" },
+      "effects": ["reads"],
+      "latency": "instant",
+      "input": { "type": "object", "properties": {}, "additionalProperties": false },
+      "outcomes": [
+        {
+          "name": "connected",
+          "class": "success",
+          "title": { "pt-BR": "Conectado", "en": "Connected" },
+          "output": {
+            "type": "object",
+            "required": ["partner_name"],
+            "properties": { "partner_name": { "type": "string" } }
+          }
+        }
+      ],
+      "examples": [
+        { "input": {}, "outcome": "connected", "output": { "partner_name": "Canal de autoatendimento Horizonte" } }
+      ]
+    },
+    {
+      "id": "check_eligibility",
+      "revision": 1,
+      "title": { "pt-BR": "Verificar elegibilidade", "en": "Check eligibility" },
+      "effects": ["reads"],
+      "latency": "interactive",
+      "input": {
+        "type": "object",
+        "required": ["member_id", "amount"],
+        "properties": {
+          "member_id": { "type": "string", "title": "Member number", "pattern": "^C-[0-9]{5}$" },
+          "amount": { "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/money", "title": "Requested amount" }
+        },
+        "additionalProperties": false
+      },
+      "outcomes": [
+        {
+          "name": "eligible",
+          "class": "success",
+          "title": { "pt-BR": "Elegível", "en": "Eligible" },
+          "output": {
+            "type": "object",
+            "required": ["max_amount", "max_term_months"],
+            "properties": {
+              "max_amount": { "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/money" },
+              "max_term_months": { "type": "integer", "minimum": 1 }
+            }
+          }
+        },
+        {
+          "name": "not_eligible",
+          "class": "negative",
+          "title": { "pt-BR": "Não elegível", "en": "Not eligible" },
+          "output": {
+            "type": "object",
+            "required": ["reason_code"],
+            "properties": { "reason_code": { "enum": ["membership_too_recent", "existing_arrears", "amount_above_limit"] } }
+          }
+        },
+        {
+          "name": "member_not_found",
+          "class": "negative",
+          "title": { "pt-BR": "Cooperado não encontrado", "en": "Member not found" },
+          "output": { "type": "object", "properties": {} }
+        }
+      ],
+      "examples": [
+        {
+          "input": { "member_id": "C-88213", "amount": { "amount_minor": 500000, "currency": "BRL" } },
+          "outcome": "eligible",
+          "output": { "max_amount": { "amount_minor": 800000, "currency": "BRL" }, "max_term_months": 24 }
+        },
+        {
+          "input": { "member_id": "C-10442", "amount": { "amount_minor": 500000, "currency": "BRL" } },
+          "outcome": "not_eligible",
+          "output": { "reason_code": "existing_arrears" }
+        },
+        {
+          "input": { "member_id": "C-00000", "amount": { "amount_minor": 100000, "currency": "BRL" } },
+          "outcome": "member_not_found",
+          "output": {}
+        }
+      ]
+    },
+    {
+      "id": "submit_loan_application",
+      "revision": 1,
+      "title": { "pt-BR": "Enviar pedido de empréstimo", "en": "Submit a loan application" },
+      "description": {
+        "pt-BR": "Registra o pedido para análise humana. A decisão chega horas ou dias depois.",
+        "en": "Registers the application for human underwriting. The decision arrives hours or days later."
+      },
+      "effects": ["writes", "money", "shares_data"],
+      "latency": "deferred",
+      "input": {
+        "type": "object",
+        "required": ["member_id", "tax_id", "amount", "term_months", "product_code"],
+        "properties": {
+          "member_id": { "type": "string", "title": "Member number", "pattern": "^C-[0-9]{5}$" },
+          "tax_id": { "type": "string", "title": "CPF", "pattern": "^[0-9]{11}$", "x-fcp-sensitive": "last4" },
+          "amount": { "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/money", "title": "Amount" },
+          "term_months": { "type": "integer", "title": "Term (months)", "minimum": 3, "maximum": 36 },
+          "product_code": {
+            "type": "string",
+            "title": "Loan product",
+            "x-fcp-static": true,
+            "x-fcp-options": { "searchable": false }
+          },
+          "accept_counter_offers": {
+            "type": "boolean",
+            "title": "Accept counter-offers",
+            "default": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "outcomes": [
+        {
+          "name": "under_review",
+          "class": "pending",
+          "title": { "pt-BR": "Em análise", "en": "Under review" },
+          "resolves_to": ["approved", "declined", "needs_documents", "counter_offer"],
+          "output": {
+            "type": "object",
+            "required": ["application_ref"],
+            "properties": {
+              "application_ref": { "type": "string" },
+              "decision_expected_by": { "type": "string", "format": "date-time" }
+            }
+          }
+        },
+        {
+          "name": "approved",
+          "class": "success",
+          "title": { "pt-BR": "Aprovado", "en": "Approved" },
+          "output": {
+            "type": "object",
+            "required": ["contract_id", "amount", "first_due"],
+            "properties": {
+              "contract_id": { "type": "string" },
+              "amount": { "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/money" },
+              "monthly_installment": { "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/money" },
+              "first_due": { "type": "string", "format": "date" }
+            }
+          }
+        },
+        {
+          "name": "declined",
+          "class": "negative",
+          "title": { "pt-BR": "Recusado", "en": "Declined" },
+          "output": {
+            "type": "object",
+            "required": ["reason_code"],
+            "properties": { "reason_code": { "enum": ["credit_policy", "income_not_verified", "other"] } }
+          }
+        },
+        {
+          "name": "needs_documents",
+          "class": "negative",
+          "title": { "pt-BR": "Documentos pendentes", "en": "Documents needed" },
+          "output": {
+            "type": "object",
+            "required": ["documents", "upload_url"],
+            "properties": {
+              "documents": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "enum": ["proof_of_income", "proof_of_address", "id_document"] }
+              },
+              "upload_url": { "type": "string", "format": "uri" }
+            }
+          }
+        },
+        {
+          "name": "counter_offer",
+          "class": "negative",
+          "optional": true,
+          "enabled_by": "/accept_counter_offers",
+          "title": { "pt-BR": "Contraproposta", "en": "Counter-offer" },
+          "output": {
+            "type": "object",
+            "required": ["offer_amount", "term_months", "offer_expires_at"],
+            "properties": {
+              "offer_amount": { "$ref": "https://flowconnectprotocol.org/schema/2026-12-22/defs.schema.json#/$defs/money" },
+              "term_months": { "type": "integer", "minimum": 1 },
+              "offer_expires_at": { "type": "string", "format": "date-time" }
+            }
+          }
+        },
+        {
+          "name": "duplicate_application",
+          "class": "negative",
+          "title": { "pt-BR": "Pedido duplicado", "en": "Duplicate application" },
+          "output": {
+            "type": "object",
+            "required": ["application_ref"],
+            "properties": { "application_ref": { "type": "string" } }
+          }
+        }
+      ],
+      "examples": [
+        {
+          "input": { "member_id": "C-88213", "tax_id": "12345678909", "amount": { "amount_minor": 500000, "currency": "BRL" }, "term_months": 12, "product_code": "micro_pf" },
+          "outcome": "under_review",
+          "output": { "application_ref": "LN-2027-004113", "decision_expected_by": "2027-04-30T20:00:00Z" }
+        },
+        {
+          "input": { "member_id": "C-88213", "tax_id": "12345678909", "amount": { "amount_minor": 500000, "currency": "BRL" }, "term_months": 12, "product_code": "micro_pf" },
+          "outcome": "approved",
+          "output": {
+            "contract_id": "CT-55901",
+            "amount": { "amount_minor": 500000, "currency": "BRL" },
+            "monthly_installment": { "amount_minor": 45210, "currency": "BRL" },
+            "first_due": "2027-06-01"
+          }
+        },
+        {
+          "input": { "member_id": "C-31877", "tax_id": "98765432100", "amount": { "amount_minor": 900000, "currency": "BRL" }, "term_months": 24, "product_code": "micro_pf" },
+          "outcome": "declined",
+          "output": { "reason_code": "credit_policy" }
+        },
+        {
+          "input": { "member_id": "C-50190", "tax_id": "11122233396", "amount": { "amount_minor": 300000, "currency": "BRL" }, "term_months": 6, "product_code": "micro_pf" },
+          "outcome": "needs_documents",
+          "output": { "documents": ["proof_of_income"], "upload_url": "https://coop-lender.example/documentos/LN-2027-004120" }
+        },
+        {
+          "input": { "member_id": "C-61002", "tax_id": "44455566677", "amount": { "amount_minor": 1000000, "currency": "BRL" }, "term_months": 18, "product_code": "micro_pf", "accept_counter_offers": true },
+          "outcome": "counter_offer",
+          "output": { "offer_amount": { "amount_minor": 700000, "currency": "BRL" }, "term_months": 18, "offer_expires_at": "2027-05-10T23:59:00-03:00" }
+        },
+        {
+          "input": { "member_id": "C-88213", "tax_id": "12345678909", "amount": { "amount_minor": 450000, "currency": "BRL" }, "term_months": 12, "product_code": "micro_pf" },
+          "outcome": "duplicate_application",
+          "output": { "application_ref": "LN-2027-004113" }
+        }
+      ]
+    }
+  ]
+}

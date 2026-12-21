@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowconnectprotocol.org/schema/2026-12-22/options.schema.json",
+  "title": "FCP options",
+  "description": "POST {base_url}/options takes $defs/request and answers HTTP 200 with $defs/response: the values a picker may offer for one field marked x-fcp-options.",
+  "oneOf": [
+    { "$ref": "#/$defs/request" },
+    { "$ref": "#/$defs/response" }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "required": ["revision", "field", "input"],
+      "properties": {
+        "action": { "$ref": "defs.schema.json#/$defs/identifier" },
+        "trigger": { "$ref": "defs.schema.json#/$defs/reverseDnsName" },
+        "revision": { "type": "integer", "minimum": 1 },
+        "field": {
+          "description": "JSON Pointer to the field in the action input (or trigger filter).",
+          "$ref": "defs.schema.json#/$defs/jsonPointer"
+        },
+        "input": {
+          "description": "Only the members named by the field's depends_on.",
+          "type": "object"
+        },
+        "query": { "type": "string", "maxLength": 200 },
+        "cursor": { "type": ["string", "null"] },
+        "locale": { "$ref": "defs.schema.json#/$defs/languageTag" },
+        "ext": { "$ref": "defs.schema.json#/$defs/extensionData" }
+      },
+      "oneOf": [
+        { "required": ["action"], "not": { "required": ["trigger"] } },
+        { "required": ["trigger"], "not": { "required": ["action"] } }
+      ]
+    },
+    "response": {
+      "type": "object",
+      "required": ["items"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["value", "title"],
+            "properties": {
+              "value": { "type": ["string", "number", "integer", "boolean"] },
+              "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+              "description": { "type": "string", "maxLength": 500 }
+            }
+          }
+        },
+        "next_cursor": { "type": ["string", "null"] },
+        "ttl_s": {
+          "description": "Seconds the host may cache this answer.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "ext": { "$ref": "defs.schema.json#/$defs/extensionData" }
+      }
+    }
+  }
+}
